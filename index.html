@@ -30,6 +30,28 @@
         .brand-red { background-color: #8B2500; }
         .brand-red-text { color: #8B2500; }
         .brand-red-border { border-color: #8B2500; }
+
+        /* iPad & Mobile Camera Viewport Fix */
+        #interactive, #cycle-interactive {
+            position: relative !important;
+            width: 100% !important;
+            height: 100% !important;
+            overflow: hidden !important;
+        }
+        #interactive video, #cycle-interactive video {
+            position: absolute !important;
+            top: 50% !important;
+            left: 50% !important;
+            transform: translate(-50%, -50%) !important;
+            min-width: 100% !important;
+            min-height: 100% !important;
+            width: 100% !important;
+            height: 100% !important;
+            object-fit: cover !important;
+        }
+        #interactive canvas, #cycle-interactive canvas {
+            display: none !important;
+        }
     </style>
 </head>
 <body class="bg-slate-50 text-slate-800 min-h-screen flex flex-col selection:bg-rose-900 selection:text-white">
@@ -94,11 +116,11 @@
                 </div>
 
                 <div id="camera-container" class="hidden mt-4 relative rounded-xl overflow-hidden bg-black border border-slate-800 aspect-video flex items-center justify-center">
-                    <div id="interactive" class="viewport w-full h-full relative"></div>
-                    <div class="absolute inset-0 border-2 border-rose-500/40 pointer-events-none flex items-center justify-center">
+                    <div id="interactive" class="viewport w-full h-full relative overflow-hidden"></div>
+                    <div class="absolute inset-0 border-2 border-rose-500/40 pointer-events-none flex items-center justify-center z-10">
                         <div class="w-3/4 h-24 border-2 border-dashed border-rose-400 rounded-lg animate-pulse"></div>
                     </div>
-                    <div class="absolute bottom-3 bg-slate-900/80 backdrop-blur-md text-white text-xs px-3 py-1.5 rounded-lg">
+                    <div class="absolute bottom-3 z-20 bg-slate-900/80 backdrop-blur-md text-white text-xs px-3 py-1.5 rounded-lg">
                         Align Code 128 Auto Barcode within frame
                     </div>
                 </div>
@@ -112,7 +134,7 @@
                     </div>
                     <div class="flex items-center space-x-2 bg-slate-50 px-3 py-1.5 rounded-xl border border-slate-200">
                         <input type="checkbox" id="chk-printlist" onchange="togglePrintlistSku(this.checked)" class="w-4 h-4 text-rose-900 rounded border-slate-300 focus:ring-rose-900 cursor-pointer">
-                        <label for="chk-printlist" class="text-xs font-semibold text-slate-700 cursor-pointer select-none">Printlist</label>
+                        <label for="chk-printlist" class="text-xs font-semibold text-slate-700 cursor-pointer select-none">Reprint Pop</label>
                     </div>
                 </div>
 
@@ -237,7 +259,7 @@
                 <div class="flex flex-col sm:flex-row items-start sm:items-center justify-between gap-4">
                     <div>
                         <h3 class="text-base font-bold text-slate-900">Physical Inventory Cycle Count</h3>
-                        <p class="text-xs text-slate-500 mt-0.5">Scan barcodes or enter SKUs. Items are automatically removed when fully counted.</p>
+                        <p class="text-xs text-slate-500 mt-0.5">Scan barcodes or enter SKUs. Items are removed when fully counted.</p>
                     </div>
                     <div class="flex items-center gap-2 w-full sm:w-auto">
                         <button onclick="exportCycleCountExcel()" class="w-full sm:w-auto bg-slate-900 hover:bg-slate-800 text-white font-semibold px-4 py-2.5 rounded-xl text-xs transition-all shadow-md flex items-center justify-center space-x-2">
@@ -265,11 +287,11 @@
                     </div>
 
                     <div id="cycle-camera-container" class="hidden mt-4 relative rounded-xl overflow-hidden bg-black border border-slate-800 aspect-video flex items-center justify-center">
-                        <div id="cycle-interactive" class="viewport w-full h-full relative"></div>
-                        <div class="absolute inset-0 border-2 border-rose-500/40 pointer-events-none flex items-center justify-center">
+                        <div id="cycle-interactive" class="viewport w-full h-full relative overflow-hidden"></div>
+                        <div class="absolute inset-0 border-2 border-rose-500/40 pointer-events-none flex items-center justify-center z-10">
                             <div class="w-3/4 h-24 border-2 border-dashed border-rose-400 rounded-lg animate-pulse"></div>
                         </div>
-                        <div class="absolute bottom-3 bg-slate-900/80 backdrop-blur-md text-white text-xs px-3 py-1.5 rounded-lg">
+                        <div class="absolute bottom-3 z-20 bg-slate-900/80 backdrop-blur-md text-white text-xs px-3 py-1.5 rounded-lg">
                             Align Barcode within frame
                         </div>
                     </div>
@@ -338,10 +360,14 @@
                             <label class="block text-xs font-medium text-slate-600 mb-1">State Tax Rate (%)</label>
                             <input type="number" step="0.1" id="tax-rate-input" value="7.0" onchange="updateTaxRate(this.value)" class="w-full px-3 py-2 bg-slate-50 border border-slate-200 rounded-xl text-sm font-medium focus:outline-none focus:ring-2 focus:ring-rose-900/20">
                         </div>
-                        <div class="flex items-center pt-5">
-                            <label class="flex items-center space-x-3 cursor-pointer select-none">
-                                <input type="checkbox" id="chk-tax-coverage" onchange="updateTaxCoverageSetting(this.checked)" class="w-4 h-4 text-rose-900 rounded border-slate-300 focus:ring-rose-900">
-                                <span class="text-xs font-semibold text-slate-800">Tax Coverage Contracts (SoundCare / IMA)</span>
+                        <div class="flex flex-col space-y-3 pt-2 sm:pt-5">
+                            <label class="flex items-start space-x-3 cursor-pointer select-none">
+                                <input type="checkbox" id="chk-tax-coverage" onchange="updateTaxCoverageSetting(this.checked)" class="w-4 h-4 text-rose-900 rounded border-slate-300 focus:ring-rose-900 shrink-0 mt-0.5">
+                                <span class="text-xs font-semibold text-slate-800 leading-snug">Exempt SoundCare Tax (CA, CO, GA, IL, IN, MD, MN, MO, NC, & TX)</span>
+                            </label>
+                            <label class="flex items-start space-x-3 cursor-pointer select-none">
+                                <input type="checkbox" id="chk-va-tax" onchange="updateVaTaxSetting(this.checked)" class="w-4 h-4 text-rose-900 rounded border-slate-300 focus:ring-rose-900 shrink-0 mt-0.5">
+                                <span class="text-xs font-semibold text-slate-800 leading-snug">Apply Virginia SoundCare Tax</span>
                             </label>
                         </div>
                     </div>
@@ -364,7 +390,7 @@
 
                 <div class="space-y-3">
                     <h4 class="text-xs font-bold text-slate-700 uppercase tracking-wider">Cycle Count Inventory Spreadsheet</h4>
-                    <p class="text-xs text-slate-500">Upload physical inventory spreadsheet containing <strong>variant number</strong>, <strong>physical inventory</strong>, <strong>brand name</strong>, <strong>product name</strong>, and <strong>item group</strong>.</p>
+                    <p class="text-xs text-slate-500">Upload physical inventory spreadsheet containing <strong>variant number / SKU</strong>, <strong>physical inventory / AX Physical Inventory</strong>, <strong>brand name</strong>, <strong>product name</strong>, and <strong>item group</strong>.</p>
                     <div class="flex items-center gap-3">
                         <label class="cursor-pointer brand-red hover:opacity-95 text-white font-semibold px-4 py-2.5 rounded-xl text-xs transition-all shadow-md shadow-rose-900/20 flex items-center space-x-2">
                             <i class="fa-solid fa-file-excel"></i>
@@ -422,8 +448,8 @@
         </div>
 
         <!-- GENERATE QUOTE MODAL -->
-        <div id="quote-modal" class="hidden fixed inset-0 z-50 bg-slate-900/60 backdrop-blur-xs flex items-center justify-center p-4 animate-fade-in overflow-y-auto">
-            <div class="bg-white rounded-2xl max-w-xl w-full p-6 sm:p-8 shadow-2xl border border-slate-200 space-y-5 my-8">
+        <div id="quote-modal" class="hidden fixed inset-0 z-50 bg-slate-900/60 backdrop-blur-xs flex items-center justify-center p-3 sm:p-4 animate-fade-in overflow-y-auto">
+            <div class="bg-white rounded-2xl max-w-xl w-full p-4 sm:p-8 shadow-2xl border border-slate-200 space-y-4 my-6">
                 <div class="flex items-center justify-between border-b border-slate-100 pb-3">
                     <div class="flex items-center space-x-3">
                         <div class="w-10 h-10 rounded-xl bg-slate-900 text-white flex items-center justify-center font-bold text-lg shrink-0">
@@ -437,7 +463,7 @@
                     <button onclick="closeQuoteModal()" class="text-slate-400 hover:text-slate-600 text-xl font-bold px-2">&times;</button>
                 </div>
 
-                <div class="space-y-4 text-xs">
+                <div class="space-y-3.5 text-xs">
                     <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
                         <div>
                             <label class="block font-semibold text-slate-700 mb-1">Sales Person</label>
@@ -460,7 +486,7 @@
                         </div>
                     </div>
 
-                    <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                    <div class="grid grid-cols-1 sm:grid-cols-2 gap-3 items-start">
                         <div>
                             <label class="block font-semibold text-slate-700 mb-1">Quote Expiration Date</label>
                             <input type="date" id="quote-expire-date" class="w-full px-3 py-2 bg-slate-50 border border-slate-200 rounded-xl text-xs font-medium focus:outline-none focus:ring-2 focus:ring-rose-900/20">
@@ -489,6 +515,18 @@
                         <div id="quote-accessories-container" class="space-y-2">
                             <!-- Populated dynamically based on product description keywords -->
                         </div>
+
+                        <!-- Add Other Accessory Search Bar -->
+                        <div class="pt-2 border-t border-slate-200 mt-2">
+                            <label class="block font-semibold text-slate-700 mb-1.5 text-[11px]">Add Other Accessory by SKU</label>
+                            <div class="flex gap-2">
+                                <input type="number" pattern="[0-9]*" inputmode="numeric" id="custom-acc-sku-input" placeholder="Type accessory SKU" class="flex-1 px-3 py-2 bg-white border border-slate-200 rounded-xl text-xs font-medium focus:outline-none focus:ring-2 focus:ring-rose-900/20">
+                                <button type="button" onclick="addCustomAccessory()" class="bg-slate-900 hover:bg-slate-800 text-white font-semibold px-4 py-2 rounded-xl text-xs transition-all shadow-xs">Add</button>
+                            </div>
+                            <div id="custom-accessories-list" class="space-y-2 mt-2">
+                                <!-- Dynamically added custom accessories -->
+                            </div>
+                        </div>
                     </div>
                 </div>
 
@@ -511,7 +549,8 @@
         let productDatabase = {}; // Key: SKU string, Value: { desc, sell, edlp }
         let loadedFilesData = [];
         let currentTaxRate = 7.0;
-        let taxCoverageContract = false; 
+        let exemptSoundcareTax = false; // Default false means tax SoundCare by default
+        let applyVaTax = false; // Default false; when true, adds tax on 50% of the SoundCare cost
         let isCameraActive = false;
         let isCycleCameraActive = false;
         
@@ -532,11 +571,14 @@
         let pendingCycleSku = null;
         let activeCycleCategoryFilter = 'ALL';
 
+        // Custom added accessories list in quote modal
+        let customQuoteAccessories = [];
+
         // Irrelevant columns to strip out from cycle count files
         const irrelevantCycleColumns = [
             "warehouse", "item number", "color", "size", "price level", "model", "model id", 
             "search name", "vendor", "primary vendor name", "stock code", "serial", "msrp", 
-            "manuf sugg retail price", "storedlp", "store everyday low price", "educator price", "educator price"
+            "manuf sugg retail price", "storedlp", "store everyday low price", "educator price"
         ];
 
         // Coverage Plan SKUs mapping table
@@ -573,6 +615,18 @@
             { keywords: ["trumpet"], skus: ["0164979", "0203529", "0011059"] },
             { keywords: ["trombone"], skus: ["0164978", "0203529", "0045137"] }
         ];
+
+        // 7-Digit SKU Normalization Helper
+        function normalizeSku(val) {
+            if (val === null || val === undefined) return "";
+            let cleaned = String(val).replace(/[^0-9]/g, '');
+            if (cleaned === "") return String(val).trim();
+            let num = parseInt(cleaned, 10);
+            if (!isNaN(num) && num < 1000000) {
+                return String(num).padStart(7, '0');
+            }
+            return cleaned.padStart(7, '0');
+        }
 
         function switchTab(tabId) {
             ['scanner', 'cycle', 'settings'].forEach(t => {
@@ -632,7 +686,20 @@
         }
 
         function updateTaxCoverageSetting(isChecked) {
-            taxCoverageContract = isChecked;
+            exemptSoundcareTax = isChecked;
+            if (isChecked && applyVaTax) {
+                applyVaTax = false;
+                document.getElementById('chk-va-tax').checked = false;
+            }
+            recalculateTotals();
+        }
+
+        function updateVaTaxSetting(isChecked) {
+            applyVaTax = isChecked;
+            if (isChecked && exemptSoundcareTax) {
+                exemptSoundcareTax = false;
+                document.getElementById('chk-tax-coverage').checked = false;
+            }
             recalculateTotals();
         }
 
@@ -668,7 +735,7 @@
             let sampleRow = rows[0];
             let keys = Object.keys(sampleRow);
             
-            let skuKey = keys.find(k => k.trim().toLowerCase() === 'sku' || k.trim().toLowerCase() === 'variant number');
+            let skuKey = keys.find(k => ['sku', 'variant number'].includes(k.trim().toLowerCase()));
             let descKey = keys.find(k => ['prod desc', 'brand model', 'description', 'product description', 'item description', 'product name'].includes(k.trim().toLowerCase()));
             let sellKey = keys.find(k => ['sell', 'selling price', 'price'].includes(k.trim().toLowerCase()));
             let edlpKey = keys.find(k => ['storedlp', 'edlp', 'store edlp'].includes(k.trim().toLowerCase()));
@@ -676,8 +743,9 @@
             if (!skuKey) return;
 
             rows.forEach(row => {
-                let skuVal = String(row[skuKey]).trim();
-                if (!skuVal) return;
+                let rawSkuVal = String(row[skuKey]).trim();
+                if (!rawSkuVal) return;
+                let skuVal = normalizeSku(rawSkuVal);
 
                 let descVal = descKey ? String(row[descKey]).trim() : "";
                 let sellVal = sellKey !== undefined ? row[sellKey] : "";
@@ -740,43 +808,49 @@
             let sampleRow = rows[0];
             let keys = Object.keys(sampleRow);
 
-            let skuKey = keys.find(k => k.trim().toLowerCase() === 'variant number');
-            let qtyKey = keys.find(k => k.trim().toLowerCase() === 'physical inventory');
+            let skuKey = keys.find(k => ['variant number', 'sku'].includes(k.trim().toLowerCase()));
+            let qtyKey = keys.find(k => ['physical inventory', 'ax physical inventory'].includes(k.trim().toLowerCase()));
             let groupKey = keys.find(k => k.trim().toLowerCase() === 'item group');
             
             let brandKey = keys.find(k => k.trim().toLowerCase() === 'brand name');
             let prodKey = keys.find(k => k.trim().toLowerCase() === 'product name');
+            let descKey = keys.find(k => ['item description', 'description', 'product description'].includes(k.trim().toLowerCase()));
 
             if (!skuKey || !qtyKey) {
-                alertBox("Could not find 'variant number' and 'physical inventory' columns in the uploaded file.", "Format Error", true);
+                alertBox("Could not find required SKU/variant number and physical inventory columns in the uploaded file.", "Format Error", true);
                 return;
             }
 
             rawCycleParsedRows = [];
             rows.forEach(row => {
-                let skuVal = String(row[skuKey]).trim();
-                if (!skuVal) return;
+                let rawSku = String(row[skuKey]).trim();
+                if (!rawSku) return;
+                let skuVal = normalizeSku(rawSku);
+
                 let qtyVal = parseFloat(row[qtyKey]);
                 if (isNaN(qtyVal)) qtyVal = 0;
 
-                let groupVal = groupKey ? String(row[groupKey]).trim() : "";
+                let groupVal = groupKey ? String(row[groupKey]).trim() : "Unassigned";
 
                 let brand = brandKey ? String(row[brandKey]).trim() : "";
                 let prod = prodKey ? String(row[prodKey]).trim() : "";
-                let descVal = "";
-                if (brand && prod) {
-                    descVal = `${brand}, ${prod}`;
-                } else if (brand || prod) {
-                    descVal = brand || prod;
-                } else {
-                    descVal = "No description";
+                let descVal = descKey ? String(row[descKey]).trim() : "";
+
+                if (!descVal || descVal === "No description") {
+                    if (brand && prod) {
+                        descVal = `${brand}, ${prod}`;
+                    } else if (brand || prod) {
+                        descVal = brand || prod;
+                    } else {
+                        descVal = "No description";
+                    }
                 }
 
                 let cleanedRow = {
                     sku: skuVal,
                     desc: descVal,
                     expectedQty: qtyVal,
-                    foundQty: 0, // Default to 0 until physically counted / scanned
+                    foundQty: 0,
                     group: groupVal
                 };
 
@@ -842,10 +916,11 @@
 
         function submitCycleManualSku() {
             const input = document.getElementById('cycle-manual-sku-input');
-            const val = input.value.trim();
+            const rawVal = input.value.trim();
             input.value = "";
-            if (!val) return;
-            processScannedCycleSku(val);
+            if (!rawVal) return;
+            let sku = normalizeSku(rawVal);
+            processScannedCycleSku(sku);
         }
 
         function toggleCycleCamera() {
@@ -904,7 +979,7 @@
 
         function onCycleBarcodeDetected(result) {
             if (result && result.codeResult && result.codeResult.code) {
-                let code = result.codeResult.code;
+                let code = normalizeSku(result.codeResult.code);
                 document.getElementById('cycle-manual-sku-input').value = code;
                 stopCycleCamera();
                 processScannedCycleSku(code);
@@ -933,9 +1008,8 @@
             document.getElementById('cycle-prompt-sku').innerText = `SKU: ${sku}`;
             document.getElementById('cycle-prompt-desc').innerText = found.desc;
             
-            // Default qty found widget to the difference between expectedQty and foundQty
-            let remainingDiff = Math.max(1, found.expectedQty - found.foundQty);
-            document.getElementById('cycle-deduct-qty').value = remainingDiff;
+            let defaultDelta = found.expectedQty > 0 ? Math.max(1, found.expectedQty - found.foundQty) : 1;
+            document.getElementById('cycle-deduct-qty').value = defaultDelta;
             
             document.getElementById('cycle-qty-modal').classList.remove('hidden');
             document.getElementById('cycle-deduct-qty').focus();
@@ -949,9 +1023,8 @@
             let itemIndex = cycleInventoryData.findIndex(i => i.sku === pendingCycleSku);
             if (itemIndex !== -1) {
                 let item = cycleInventoryData[itemIndex];
-                item.foundQty += qtyInput;
+                item.foundQty += qtyInput; // Accumulate successive counts
 
-                // Check if foundQty meets or exceeds expectedQty (for expected items with expectedQty > 0)
                 if (item.expectedQty > 0 && item.foundQty >= item.expectedQty) {
                     cycleInventoryData.splice(itemIndex, 1);
                 }
@@ -972,8 +1045,6 @@
                 return;
             }
 
-            // Exact inventory control team submission spreadsheet format (.xlsx):
-            // Column 1: SKU, Column 2: Item Description, Column 3: "Cycle Count", Column 4: Original Expected Qty, Column 5: Physical Found Qty
             let exportRows = cycleInventoryData.map(i => ({
                 "SKU": i.sku,
                 "Item Description": i.desc,
@@ -1002,16 +1073,17 @@
 
         function submitManualSku() {
             const input = document.getElementById('manual-sku-input');
-            const val = input.value.trim();
-            if (!val) {
+            const rawVal = input.value.trim();
+            if (!rawVal) {
                 alertBox("Please enter a numeric SKU to search.", "Input Required", true);
                 return;
             }
-            performLookup(val);
+            let sku = normalizeSku(rawVal);
+            performLookup(sku);
         }
 
         function performLookup(sku) {
-            const cleanSku = String(sku).trim();
+            const cleanSku = normalizeSku(sku);
             
             if (Object.keys(productDatabase).length === 0) {
                 alertBox("Please upload your price tag files first.", "Database Empty", true);
@@ -1145,8 +1217,7 @@
         function exportPrintlistExcel() {
             if (printlistSkus.length === 0) return;
             
-            // Format as single column .xlsx for easy copying into spreadsheets
-            let exportRows = printlistSkus.map(sku => ({ "SKU": sku }));
+            let exportRows = printlistSkus.map(sku => ({ "SKU": normalizeSku(sku) }));
             let worksheet = XLSX.utils.json_to_sheet(exportRows);
             let workbook = XLSX.utils.book_new();
             XLSX.utils.book_append_sheet(workbook, worksheet, "Printlist");
@@ -1229,7 +1300,7 @@
 
         function onBarcodeDetected(result) {
             if (result && result.codeResult && result.codeResult.code) {
-                let code = result.codeResult.code;
+                let code = normalizeSku(result.codeResult.code);
                 document.getElementById('manual-sku-input').value = code;
                 stopCamera();
                 performLookup(code);
@@ -1473,21 +1544,24 @@
                 basePrice = basePrice * (1 - (currentDiscountPercent / 100));
             }
 
-            let taxAmount = basePrice * (currentTaxRate / 100);
-            let subtotalWithTax = basePrice + taxAmount;
-
             const useSoundcare = document.getElementById('chk-soundcare').checked;
             let coverageCost = 0;
             let coverageTax = 0;
             if (useSoundcare) {
                 coverageCost = getSoundcareCost(initialBasePrice, currentSoundcareTerm);
-                if (taxCoverageContract && coverageCost > 0) {
+                if (applyVaTax && coverageCost > 0) {
+                    coverageTax = (coverageCost * 0.5) * (currentTaxRate / 100);
+                } else if (!exemptSoundcareTax && coverageCost > 0) {
                     coverageTax = coverageCost * (currentTaxRate / 100);
                 }
+
                 let costPreviewEl = document.getElementById('soundcare-cost-preview');
                 if (costPreviewEl) {
                     if (coverageCost > 0) {
-                        let taxNote = (taxCoverageContract && coverageTax > 0) ? ` (inc. $${coverageTax.toFixed(2)} tax)` : '';
+                        let taxNote = "";
+                        if (applyVaTax) taxNote = ` (VA 50% tax surcharge)`;
+                        else if (!exemptSoundcareTax) taxNote = ` (inc. tax)`;
+                        else taxNote = ` (tax exempt)`;
                         costPreviewEl.innerText = `${currentSoundcareTerm === 'ima' ? '2-Year IMA' : currentSoundcareTerm + '-Year Plan'} Cost: $${coverageCost.toFixed(2)}${taxNote}`;
                     } else {
                         costPreviewEl.innerText = `Item does not qualify for ${currentSoundcareTerm === 'ima' ? 'IMA' : currentSoundcareTerm + '-Year'} coverage at this price point ($0.00).`;
@@ -1495,12 +1569,20 @@
                 }
             }
 
-            let finalTotal = subtotalWithTax + coverageCost + coverageTax;
+            let taxableSubtotal = basePrice + (useSoundcare && !exemptSoundcareTax && !applyVaTax ? coverageCost : 0);
+            let taxAmount = taxableSubtotal * (currentTaxRate / 100);
+
+            let totalTax = taxAmount + (useSoundcare && applyVaTax ? coverageTax : 0);
+            let finalTotal = basePrice + totalTax + coverageCost + (useSoundcare && exemptSoundcareTax ? coverageTax : 0);
 
             updateFinancingUI(finalTotal);
 
             let discountText = useDiscount ? ` + ${currentDiscountPercent}% Discount` : '';
-            let coverageTaxText = (taxCoverageContract && useSoundcare && coverageCost > 0) ? ' + Coverage Tax' : '';
+            let coverageTaxText = '';
+            if (useSoundcare && coverageCost > 0) {
+                if (applyVaTax) coverageTaxText = ' + VA 50% Coverage Tax';
+                else if (!exemptSoundcareTax) coverageTaxText = ' + Coverage Tax';
+            }
             document.getElementById('breakdown-tax-label').innerText = `${useDiscount ? 'Discounted base + ' : ''}Includes ${currentTaxRate}% Tax${discountText}${coverageTaxText}`;
             document.getElementById('res-final-total').innerText = `$${finalTotal.toFixed(2)}`;
         }
@@ -1514,6 +1596,9 @@
             document.getElementById('quote-cust-phone').value = "";
             document.getElementById('quote-cust-email').value = "";
             document.getElementById('quote-notes').value = "";
+            customQuoteAccessories = [];
+            document.getElementById('custom-acc-sku-input').value = "";
+            renderCustomAccessoriesList();
             
             let twoWeeksFromNow = new Date();
             twoWeeksFromNow.setDate(twoWeeksFromNow.getDate() + 14);
@@ -1561,26 +1646,84 @@
             }
 
             if (matchedSkus.length === 0) {
-                container.innerHTML = `<div class="text-slate-400 italic">No recommended accessory keywords matched for this product.</div>`;
+                container.innerHTML = `<div class="text-slate-400 italic">No recommended accessory keywords matched for this product. Use search below to add custom accessories.</div>`;
                 return;
             }
 
             matchedSkus.forEach((accSku, idx) => {
-                let accItem = productDatabase[accSku];
-                let accName = accItem ? accItem.desc : `Accessory SKU ${accSku}`;
+                let normalizedAccSku = normalizeSku(accSku);
+                let accItem = productDatabase[normalizedAccSku];
+                let accName = accItem ? accItem.desc : `Accessory SKU ${normalizedAccSku}`;
                 let accPrice = accItem ? parsePriceToNumber(accItem.sell !== "N/A" && accItem.sell !== "" ? accItem.sell : accItem.edlp) : 0.00;
 
                 container.innerHTML += `
                     <label class="flex items-center justify-between bg-white border border-slate-200 rounded-xl p-2.5 cursor-pointer hover:border-rose-400 transition-all">
                         <div class="flex items-center space-x-2.5">
-                            <input type="checkbox" id="acc-chk-${idx}" data-sku="${accSku}" data-price="${accPrice}" data-name="${escapeHtml(accName)}" checked class="w-4 h-4 text-rose-900 rounded border-slate-300 focus:ring-rose-900">
+                            <input type="checkbox" id="acc-chk-${idx}" data-sku="${normalizedAccSku}" data-price="${accPrice}" data-name="${escapeHtml(accName)}" checked class="w-4 h-4 text-rose-900 rounded border-slate-300 focus:ring-rose-900">
                             <div>
                                 <span class="font-semibold text-slate-800 block">${escapeHtml(accName)}</span>
-                                <span class="text-[10px] font-mono text-slate-500">SKU: ${accSku}</span>
+                                <span class="text-[10px] font-mono text-slate-500">SKU: ${normalizedAccSku}</span>
                             </div>
                         </div>
                         <span class="font-bold brand-red-text text-xs">$${accPrice.toFixed(2)}</span>
                     </label>
+                `;
+            });
+        }
+
+        function addCustomAccessory() {
+            const input = document.getElementById('custom-acc-sku-input');
+            const rawSku = input.value.trim();
+            input.value = "";
+            if (!rawSku) return;
+            let sku = normalizeSku(rawSku);
+
+            let dbItem = productDatabase[sku];
+            if (!dbItem) {
+                alertBox(`SKU ${sku} not found in loaded price files.`, "SKU Not Found", true);
+                return;
+            }
+
+            let price = parsePriceToNumber(dbItem.sell !== "N/A" && dbItem.sell !== "" ? dbItem.sell : dbItem.edlp);
+            
+            if (customQuoteAccessories.some(a => a.sku === sku)) {
+                alertBox(`Accessory SKU ${sku} is already added.`, "Already Added", true);
+                return;
+            }
+
+            customQuoteAccessories.push({
+                sku: sku,
+                name: dbItem.desc,
+                price: price
+            });
+
+            renderCustomAccessoriesList();
+        }
+
+        function removeCustomAccessory(sku) {
+            customQuoteAccessories = customQuoteAccessories.filter(a => a.sku !== sku);
+            renderCustomAccessoriesList();
+        }
+
+        function renderCustomAccessoriesList() {
+            const container = document.getElementById('custom-accessories-list');
+            container.innerHTML = "";
+
+            customQuoteAccessories.forEach(acc => {
+                container.innerHTML += `
+                    <div class="flex items-center justify-between bg-white border border-slate-200 rounded-xl p-2.5">
+                        <div class="flex items-center space-x-2.5">
+                            <input type="checkbox" id="custom-acc-chk-${acc.sku}" data-sku="${acc.sku}" data-price="${acc.price}" data-name="${escapeHtml(acc.name)}" checked class="w-4 h-4 text-rose-900 rounded border-slate-300 focus:ring-rose-900">
+                            <div>
+                                <span class="font-semibold text-slate-800 block">${escapeHtml(acc.name)}</span>
+                                <span class="text-[10px] font-mono text-slate-500">SKU: ${acc.sku}</span>
+                            </div>
+                        </div>
+                        <div class="flex items-center space-x-3">
+                            <span class="font-bold brand-red-text text-xs">$${acc.price.toFixed(2)}</span>
+                            <button type="button" onclick="removeCustomAccessory('${acc.sku}')" class="text-slate-400 hover:text-rose-900 text-xs font-bold">&times;</button>
+                        </div>
+                    </div>
                 `;
             });
         }
@@ -1612,7 +1755,6 @@
             }
 
             let adjustedSubtotal = Math.max(0, basePrice - equityVal);
-            let taxAmount = adjustedSubtotal * (currentTaxRate / 100);
 
             const useSoundcare = document.getElementById('chk-soundcare').checked;
             let coverageCost = 0;
@@ -1620,7 +1762,9 @@
             let coverageSkuCode = "";
             if (useSoundcare) {
                 coverageCost = getSoundcareCost(originalBasePrice, currentSoundcareTerm);
-                if (taxCoverageContract && coverageCost > 0) {
+                if (applyVaTax && coverageCost > 0) {
+                    coverageTax = (coverageCost * 0.5) * (currentTaxRate / 100);
+                } else if (!exemptSoundcareTax && coverageCost > 0) {
                     coverageTax = coverageCost * (currentTaxRate / 100);
                 }
                 coverageSkuCode = getCoverageSku(originalBasePrice, currentSoundcareTerm);
@@ -1637,17 +1781,27 @@
                     });
                 }
             });
+            let customCheckboxes = document.querySelectorAll('#custom-accessories-list input[type="checkbox"]');
+            customCheckboxes.forEach(chk => {
+                if (chk.checked) {
+                    selectedAccessories.push({
+                        sku: chk.getAttribute('data-sku'),
+                        name: chk.getAttribute('data-name'),
+                        price: parseFloat(chk.getAttribute('data-price')) || 0
+                    });
+                }
+            });
 
             let accessoriesTotal = selectedAccessories.reduce((sum, acc) => sum + acc.price, 0);
-            let accessoriesTax = accessoriesTotal * (currentTaxRate / 100);
 
-            let finalTotal = adjustedSubtotal + taxAmount + coverageCost + coverageTax + accessoriesTotal + accessoriesTax;
+            let taxableSubtotal = adjustedSubtotal + (useSoundcare && !exemptSoundcareTax && !applyVaTax ? coverageCost : 0) + accessoriesTotal;
+            let taxAmount = taxableSubtotal * (currentTaxRate / 100);
+            let totalTaxAmount = taxAmount + (useSoundcare && applyVaTax ? coverageTax : 0);
+            let finalTotal = adjustedSubtotal + coverageCost + accessoriesTotal + totalTaxAmount;
 
-            // PDF Styling & Rendering with Dark Red Brand Banner (#8B2500)
             doc.setFillColor(139, 37, 0); 
             doc.rect(0, 0, 210, 28, "F");
 
-            // Embed Black Music & Arts Logo Image in PDF Header
             try {
                 let logoImg = document.getElementById('pdf-logo-img');
                 if (logoImg && logoImg.complete && logoImg.naturalWidth > 0) {
@@ -1691,7 +1845,7 @@
             doc.setFont("Helvetica", "normal");
 
             let mainDesc = `${activeLookupItem.desc} (${selectedPriceType === 'edlp' ? 'StorEDLP' : 'Sell Price'})`;
-            doc.text(activeLookupItem.sku, 18, yPos);
+            doc.text(normalizeSku(activeLookupItem.sku), 18, yPos);
             doc.text(mainDesc.substring(0, 58), 45, yPos);
             doc.text(`$${originalBasePrice.toFixed(2)}`, 185, yPos, { align: "right" });
             yPos += 8;
@@ -1717,14 +1871,14 @@
 
             if (useSoundcare && coverageCost > 0) {
                 let planName = currentSoundcareTerm === 'ima' ? '2-Year IMA Contract' : `${currentSoundcareTerm}-Year SoundCare Coverage`;
-                doc.text(coverageSkuCode, 18, yPos);
+                doc.text(normalizeSku(coverageSkuCode), 18, yPos);
                 doc.text(planName, 45, yPos);
                 doc.text(`$${coverageCost.toFixed(2)}`, 185, yPos, { align: "right" });
                 yPos += 8;
             }
 
             selectedAccessories.forEach(acc => {
-                doc.text(acc.sku, 18, yPos);
+                doc.text(normalizeSku(acc.sku), 18, yPos);
                 doc.text(acc.name.substring(0, 58), 45, yPos);
                 doc.text(`$${acc.price.toFixed(2)}`, 185, yPos, { align: "right" });
                 yPos += 8;
@@ -1736,14 +1890,13 @@
             yPos += 8;
 
             let subtotalAll = adjustedSubtotal + coverageCost + accessoriesTotal;
-            let totalTaxAll = taxAmount + coverageTax + accessoriesTax;
 
             doc.text("Subtotal:", 140, yPos);
             doc.text(`$${subtotalAll.toFixed(2)}`, 185, yPos, { align: "right" });
             yPos += 6;
 
             doc.text(`Estimated Tax (${currentTaxRate}%):`, 140, yPos);
-            doc.text(`$${totalTaxAll.toFixed(2)}`, 185, yPos, { align: "right" });
+            doc.text(`$${totalTaxAmount.toFixed(2)}`, 185, yPos, { align: "right" });
             yPos += 8;
 
             doc.setFont("Helvetica", "bold");
@@ -1772,7 +1925,7 @@
             doc.setTextColor(139, 37, 0);
             doc.text("Ask an associate about taking a free lesson with one of our professional instructors. Sign up between now and October 10th to get HALF OFF your first month of Lessons!", 14, yPos, { maxWidth: 180 });
 
-            doc.save(`Quote_${activeLookupItem.sku}_${custName.replace(/\s+/g, '_')}.pdf`);
+            doc.save(`Quote_${normalizeSku(activeLookupItem.sku)}_${custName.replace(/\s+/g, '_')}.pdf`);
             closeQuoteModal();
             alertBox("PDF Quote generated and downloaded successfully!", "Quote Ready");
         }
