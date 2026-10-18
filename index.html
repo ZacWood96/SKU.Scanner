@@ -3,12 +3,14 @@
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>SKU Scanner</title>
+    <title>SKU Scanner & Price Checker</title>
     <!-- Tailwind CSS for modern styling -->
     <script src="https://cdn.tailwindcss.com"></script>
     <!-- FontAwesome for professional icons -->
     <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
     <!-- SheetJS for Excel spreadsheet parsing & generation -->
+    <script src="https://cdn.tailwindcss.com"></script>
+    <script src="https://cdn.tailwindcss.com"></script>
     <script src="https://cdnjs.cloudflare.com/ajax/libs/xlsx/0.18.5/xlsx.full.min.js"></script>
     <!-- QuaggaJS for Code 128 Auto barcode scanning -->
     <script src="https://cdnjs.cloudflare.com/ajax/libs/quagga/0.12.1/quagga.min.js"></script>
@@ -233,20 +235,20 @@
                         <i class="fa-solid fa-list-check"></i>
                     </div>
                     <div>
-                        <h4 id="printlist-count-label" class="text-xs font-bold uppercase tracking-wider text-rose-200">Printlist (0 SKUs)</h4>
+                        <h4 id="printlist-count-label" class="text-xs font-bold uppercase tracking-wider text-rose-200">Reprint Pop (0 SKUs)</h4>
                         <p class="text-[11px] text-rose-100">Ready to export for paper price tag audits.</p>
                     </div>
                 </div>
                 <button onclick="exportPrintlistExcel()" class="bg-white brand-red-text hover:bg-rose-50 font-bold px-4 py-2.5 rounded-xl text-xs transition-all shadow-sm flex items-center space-x-2">
                     <i class="fa-solid fa-download"></i>
-                    <span>Export Printlist (.XLSX)</span>
+                    <span>Export Reprint List (.XLSX)</span>
                 </button>
             </div>
 
             <div id="scanner-db-status" class="bg-amber-50 border border-amber-200 rounded-xl p-4 text-xs text-amber-800 flex items-center justify-between">
                 <div class="flex items-center space-x-2">
                     <i class="fa-solid fa-triangle-exclamation text-amber-600 text-sm"></i>
-                    <span id="db-status-text">No price tag spreadsheet loaded yet. Please upload your price files in Settings.</span>
+                    <span id="db-status-text">Connecting to cloud pricing files...</span>
                 </div>
                 <button onclick="switchTab('settings')" class="font-bold underline hover:text-amber-900">Settings</button>
             </div>
@@ -374,17 +376,21 @@
                 </div>
 
                 <div class="space-y-3 pb-4 border-b border-slate-100">
-                    <h4 class="text-xs font-bold text-slate-700 uppercase tracking-wider">Price Tag Spreadsheets</h4>
-                    <p class="text-xs text-slate-500">Upload your price tag CSV or Excel files containing SKU, product description, selling price, and StorEDLP columns.</p>
+                    <h4 class="text-xs font-bold text-slate-700 uppercase tracking-wider">Cloud Pricing Status</h4>
+                    <p class="text-xs text-slate-500">Pricing files automatically load from your secure cloud repository on startup. You can also upload manual backup files below if needed.</p>
                     <div class="flex items-center gap-3">
-                        <label class="cursor-pointer bg-slate-900 hover:bg-slate-800 text-white font-semibold px-4 py-2.5 rounded-xl text-xs transition-all shadow-md flex items-center space-x-2">
+                        <button onclick="fetchGitHubPrices()" class="bg-slate-900 hover:bg-slate-800 text-white font-semibold px-4 py-2.5 rounded-xl text-xs transition-all shadow-md flex items-center space-x-2">
+                            <i class="fa-solid fa-cloud-arrow-down"></i>
+                            <span>Reload from Cloud Now</span>
+                        </button>
+                        <label class="cursor-pointer bg-slate-200 hover:bg-slate-300 text-slate-700 font-semibold px-4 py-2.5 rounded-xl text-xs transition-all shadow-xs flex items-center space-x-2">
                             <i class="fa-solid fa-cloud-arrow-up"></i>
-                            <span>Upload Price Files</span>
+                            <span>Upload Backup Files</span>
                             <input type="file" id="excel-file-input" multiple accept=".xlsx, .xls, .csv" onchange="handleFileSelect(event)" class="hidden">
                         </label>
                     </div>
                     <div id="loaded-files-list" class="divide-y divide-slate-100 text-xs mt-2 bg-slate-50 p-3 rounded-xl border border-slate-100">
-                        <div class="py-1 text-slate-400 italic">No price spreadsheets uploaded in this session yet.</div>
+                        <div class="py-1 text-slate-400 italic">Connected to cloud repository.</div>
                     </div>
                 </div>
 
@@ -574,11 +580,10 @@
         // Custom added accessories list in quote modal
         let customQuoteAccessories = [];
 
-        // Irrelevant columns to strip out from cycle count files
-        const irrelevantCycleColumns = [
-            "warehouse", "item number", "color", "size", "price level", "model", "model id", 
-            "search name", "vendor", "primary vendor name", "stock code", "serial", "msrp", 
-            "manuf sugg retail price", "storedlp", "store everyday low price", "educator price"
+        // Cloud Raw URLs for automated weekly pricing updates
+        const cloudPricingUrls = [
+            "https://raw.githubusercontent.com/ZacWood96/SKUScanner-Pricing-Files/main/PRIMARY_PRICE_FILE.xlsx",
+            "https://raw.githubusercontent.com/ZacWood96/SKUScanner-Pricing-Files/main/SECONDARY_PRICE_FILE.xlsx"
         ];
 
         // Coverage Plan SKUs mapping table
@@ -627,6 +632,41 @@
             }
             return cleaned.padStart(7, '0');
         }
+
+        // Automatic Cloud Pricing Fetch on Startup
+        async function fetchGitHubPrices() {
+            let successCount = 0;
+            for (let url of cloudPricingUrls) {
+                try {
+                    let response = await fetch(url);
+                    if (!response.ok) continue;
+                    let arrayBuffer = await response.arrayBuffer();
+                    let data = new Uint8Array(arrayBuffer);
+                    let workbook = XLSX.read(data, { type: 'array' });
+                    let firstSheetName = workbook.SheetNames[0];
+                    let worksheet = workbook.Sheets[firstSheetName];
+                    let jsonRows = XLSX.utils.sheet_to_json(worksheet, { defval: "" });
+
+                    parseRowsIntoDatabase(jsonRows);
+                    let filename = url.split('/').pop();
+                    loadedFilesData.push({ name: `Cloud: ${filename}`, count: jsonRows.length });
+                    successCount++;
+                } catch (err) {
+                    console.error("Cloud fetch error for URL:", url, err);
+                }
+            }
+
+            if (successCount > 0) {
+                finalizeDatabaseLoad();
+            } else {
+                document.getElementById('db-status-text').innerText = "Could not reach cloud pricing files. Please use manual upload in Settings if needed.";
+                document.getElementById('scanner-db-status').className = "bg-amber-50 border border-amber-200 rounded-xl p-4 text-xs text-amber-800 flex items-center justify-between";
+            }
+        }
+
+        window.onload = function() {
+            fetchGitHubPrices();
+        };
 
         function switchTab(tabId) {
             ['scanner', 'cycle', 'settings'].forEach(t => {
@@ -775,7 +815,7 @@
             });
 
             const totalSkus = Object.keys(productDatabase).length;
-            document.getElementById('db-status-text').innerText = `${totalSkus} price SKUs loaded and ready in memory.`;
+            document.getElementById('db-status-text').innerText = `${totalSkus} price SKUs loaded from cloud & memory.`;
             document.getElementById('scanner-db-status').className = "bg-emerald-50 border border-emerald-200 rounded-xl p-4 text-xs text-emerald-800 flex items-center justify-between";
             document.getElementById('scanner-db-status').querySelector('i').className = "fa-solid fa-circle-check text-emerald-600 text-sm";
         }
@@ -1046,7 +1086,7 @@
             }
 
             let exportRows = cycleInventoryData.map(i => ({
-                "SKU": i.sku,
+                "SKU": normalizeSku(i.sku),
                 "Item Description": i.desc,
                 "Reason": "Cycle Count",
                 "AX Physical Inventory": i.expectedQty,
@@ -1086,7 +1126,7 @@
             const cleanSku = normalizeSku(sku);
             
             if (Object.keys(productDatabase).length === 0) {
-                alertBox("Please upload your price tag files first.", "Database Empty", true);
+                alertBox("Cloud pricing files are still loading or empty. Please check Settings or upload backup files.", "Database Empty", true);
                 switchTab('settings');
                 return;
             }
@@ -1183,7 +1223,7 @@
             } else {
                 activeLookupItem = null;
                 document.getElementById('res-sku-label').innerText = `SKU NOT FOUND`;
-                document.getElementById('res-desc').innerText = "No description available in uploaded sheets";
+                document.getElementById('res-desc').innerText = "No description available in cloud/database";
                 card.className = "bg-white border-2 border-rose-200 rounded-2xl p-4 sm:p-6 shadow-lg transition-all transform animate-fade-in";
                 pricesGrid.innerHTML = `<div class="col-span-2 text-sm text-rose-600 font-semibold text-center py-2">SKU <code>${escapeHtml(cleanSku)}</code> was not found in the loaded spreadsheets.</div>`;
                 customerOptions.classList.add('hidden');
@@ -1208,7 +1248,7 @@
             const label = document.getElementById('printlist-count-label');
             if (printlistSkus.length > 0) {
                 container.classList.remove('hidden');
-                label.innerText = `Printlist (${printlistSkus.length} SKU${printlistSkus.length === 1 ? '' : 's'})`;
+                label.innerText = `Reprint Pop (${printlistSkus.length} SKU${printlistSkus.length === 1 ? '' : 's'})`;
             } else {
                 container.classList.add('hidden');
             }
@@ -1220,10 +1260,10 @@
             let exportRows = printlistSkus.map(sku => ({ "SKU": normalizeSku(sku) }));
             let worksheet = XLSX.utils.json_to_sheet(exportRows);
             let workbook = XLSX.utils.book_new();
-            XLSX.utils.book_append_sheet(workbook, worksheet, "Printlist");
-            XLSX.writeFile(workbook, `Printlist_${new Date().toISOString().slice(0, 10)}.xlsx`);
+            XLSX.utils.book_append_sheet(workbook, worksheet, "Reprint List");
+            XLSX.writeFile(workbook, `Reprint_Pop_List_${new Date().toISOString().slice(0, 10)}.xlsx`);
             
-            alertBox(`Successfully exported printlist with ${printlistSkus.length} SKUs to Excel (.xlsx)!`, "Export Complete");
+            alertBox(`Successfully exported reprint list with ${printlistSkus.length} SKUs to Excel (.xlsx)!`, "Export Complete");
         }
 
         function selectPriceType(type) {
@@ -1680,7 +1720,7 @@
 
             let dbItem = productDatabase[sku];
             if (!dbItem) {
-                alertBox(`SKU ${sku} not found in loaded price files.`, "SKU Not Found", true);
+                alertBox(`SKU ${sku} not found in cloud/loaded price files.`, "SKU Not Found", true);
                 return;
             }
 
@@ -1923,7 +1963,10 @@
 
             doc.setFont("Helvetica", "bold");
             doc.setTextColor(139, 37, 0);
-            doc.text("Ask an associate about taking a free lesson with one of our professional instructors. Sign up between now and October 10th to get HALF OFF your first month of Lessons!", 14, yPos, { maxWidth: 180 });
+            
+            const promoText = "Ask any of our associates about taking a free trial lesson with any of our professional instructors!\n\nSign up on Saturday, October 24th to get an extra free lesson in your first month!\n\nOther family members ready to join? This month, families who sign up more than one student get 10% off each student’s lessons!";
+            
+            doc.text(promoText, 14, yPos, { maxWidth: 180 });
 
             doc.save(`Quote_${normalizeSku(activeLookupItem.sku)}_${custName.replace(/\s+/g, '_')}.pdf`);
             closeQuoteModal();
