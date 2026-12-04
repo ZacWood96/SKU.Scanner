@@ -9,15 +9,13 @@
     <!-- FontAwesome for professional icons -->
     <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
     <!-- SheetJS for Excel spreadsheet parsing & generation -->
-    <script src="https://cdn.tailwindcss.com"></script>
-    <script src="https://cdn.tailwindcss.com"></script>
     <script src="https://cdnjs.cloudflare.com/ajax/libs/xlsx/0.18.5/xlsx.full.min.js"></script>
     <!-- QuaggaJS for Code 128 Auto barcode scanning -->
     <script src="https://cdnjs.cloudflare.com/ajax/libs/quagga/0.12.1/quagga.min.js"></script>
     <!-- jsPDF for professional PDF Quote generation -->
     <script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/jspdf.umd.min.js"></script>
     <style>
-        @import url('https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700&display=swap');
+        @import url('https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700;800&display=swap');
         body {
             font-family: 'Inter', sans-serif;
         }
@@ -54,6 +52,23 @@
         #interactive canvas, #cycle-interactive canvas {
             display: none !important;
         }
+
+        /* Hub and Spoke Interactive Styling */
+        .spoke-bubble {
+            transition: all 0.25s cubic-bezier(0.4, 0, 0.2, 1);
+        }
+        .spoke-bubble-inactive {
+            filter: grayscale(100%);
+            opacity: 0.72;
+        }
+        .spoke-bubble-inactive:hover {
+            opacity: 0.92;
+            transform: translateY(-2px);
+        }
+        .spoke-bubble-active {
+            filter: grayscale(0%);
+            opacity: 1;
+        }
     </style>
 </head>
 <body class="bg-slate-50 text-slate-800 min-h-screen flex flex-col selection:bg-rose-900 selection:text-white">
@@ -86,7 +101,20 @@
         </div>
     </header>
 
-    <main class="flex-1 max-w-4xl w-full mx-auto p-3 sm:p-6 lg:p-8">
+    <main class="flex-1 max-w-5xl w-full mx-auto p-3 sm:p-6 lg:p-8">
+
+        <!-- Dismissible Startup Settings Reminder Banner -->
+        <div id="startup-settings-banner" class="hidden mb-4 p-3.5 rounded-xl border border-slate-300 bg-slate-900 text-white flex items-center justify-between gap-3 shadow-md animate-fade-in">
+            <div class="flex items-center space-x-3">
+                <div class="w-8 h-8 rounded-lg brand-red flex items-center justify-center shrink-0">
+                    <i class="fa-solid fa-sliders text-xs"></i>
+                </div>
+                <p id="startup-banner-text" class="text-xs font-medium text-slate-100">
+                    Reminder: Check the <button onclick="dismissStartupBanner(); switchTab('settings');" class="underline font-bold text-rose-300 hover:text-white">Settings</button> tab to verify your local tax rate and SoundCare tax rules.
+                </p>
+            </div>
+            <button onclick="dismissStartupBanner()" aria-label="Dismiss reminder" class="text-slate-400 hover:text-white text-lg font-bold px-2 leading-none">&times;</button>
+        </div>
 
         <div id="custom-alert" class="hidden mb-6 p-4 rounded-xl border flex items-start space-x-3 transition-all animate-fade-in shadow-sm">
             <div id="alert-icon-container" class="mt-0.5 text-lg"></div>
@@ -97,9 +125,10 @@
             <button onclick="hideAlert()" class="text-slate-400 hover:text-slate-600 text-sm font-bold px-2">&times;</button>
         </div>
 
-        <!-- TAB 1: SCANNER & LOOKUP -->
+        <!-- TAB 1: SCANNER & WHOLE SOLUTION SIMPLE QUOTE -->
         <div id="tab-scanner" class="space-y-6">
             
+            <!-- Search / Scan Input Bar -->
             <div class="bg-white rounded-2xl p-4 sm:p-6 border border-slate-200 shadow-sm">
                 <label class="block text-xs font-bold text-slate-600 uppercase tracking-wider mb-2">Type SKU or Scan Barcode</label>
                 <div class="flex gap-2">
@@ -107,7 +136,7 @@
                         <span class="absolute inset-y-0 left-0 pl-3.5 flex items-center pointer-events-none text-slate-400">
                             <i class="fa-solid fa-magnifying-glass"></i>
                         </span>
-                        <input type="number" pattern="[0-9]*" inputmode="numeric" id="manual-sku-input" onkeydown="handleManualKeydown(event)" placeholder="Type SKU Here" class="w-full pl-10 pr-4 py-3 bg-slate-50 border border-slate-200 rounded-xl text-sm font-medium focus:outline-none focus:ring-2 focus:ring-rose-900/20 focus:border-rose-900 transition-all">
+                        <input type="number" pattern="[0-9]*" inputmode="numeric" id="manual-sku-input" onkeydown="handleManualKeydown(event)" placeholder="Type SKU Here" class="w-full pl-10 pr-4 py-3 bg-slate-50 border border-slate-200 rounded-xl text-base md:text-sm font-medium focus:outline-none focus:ring-2 focus:ring-rose-900/20 focus:border-rose-900 transition-all">
                     </div>
                     <button onclick="submitManualSku()" class="brand-red hover:opacity-95 text-white font-semibold px-4 sm:px-6 py-3 rounded-xl text-sm transition-all shadow-md shadow-rose-900/20 flex items-center space-x-2 shrink-0">
                         <span>Search</span>
@@ -128,88 +157,214 @@
                 </div>
             </div>
 
-            <div id="result-card" class="hidden bg-white border-2 border-rose-200 rounded-2xl p-4 sm:p-6 shadow-lg transition-all animate-fade-in">
-                <div class="flex justify-between items-start">
+            <!-- WHOLE SOLUTION SIMPLE QUOTE WORKSPACE -->
+            <div id="result-card" class="hidden space-y-5 animate-fade-in">
+
+                <!-- Visual Hub & Spoke Map -->
+                <div id="whole-solution-canvas" class="relative bg-gradient-to-b from-slate-100/80 via-white to-slate-100/80 border border-slate-200 rounded-3xl p-4 sm:p-7 shadow-sm overflow-hidden">
+                    
+                    <!-- Header Banner inside Hub Map -->
+                    <div class="flex flex-wrap items-center justify-between gap-2 mb-4 relative z-10">
+                        <div class="flex items-center space-x-2">
+                            <span class="inline-flex items-center px-2.5 py-1 rounded-full text-[11px] font-bold uppercase tracking-wider bg-rose-900 text-white shadow-xs">
+                                <i class="fa-solid fa-diagram-project mr-1.5"></i> Whole Solution Builder
+                            </span>
+                            <span class="text-xs text-slate-500 hidden sm:inline">Tap outer bubbles to add coverage, gear & lessons</span>
+                        </div>
+                        <div class="flex items-center space-x-2 bg-white px-3 py-1.5 rounded-full border border-slate-200 shadow-2xs">
+                            <input type="checkbox" id="chk-printlist" onchange="togglePrintlistSku(this.checked)" class="w-4 h-4 text-rose-900 rounded border-slate-300 focus:ring-rose-900 cursor-pointer">
+                            <label for="chk-printlist" class="text-xs font-semibold text-slate-700 cursor-pointer select-none">Reprint Pop</label>
+                        </div>
+                    </div>
+
+                    <!-- Dynamic SVG Connecting Spokes (Visible on md+ screens for true radial hub-and-spoke look) -->
+                    <svg id="hub-spokes-svg" class="hidden md:block absolute inset-0 w-full h-full pointer-events-none z-0" preserveAspectRatio="none">
+                        <line id="spoke-line-soundcare" x1="50%" y1="35%" x2="20%" y2="75%" stroke="#cbd5e1" stroke-width="3" stroke-dasharray="6,6" />
+                        <line id="spoke-line-accessories" x1="50%" y1="35%" x2="50%" y2="78%" stroke="#cbd5e1" stroke-width="3" stroke-dasharray="6,6" />
+                        <line id="spoke-line-lessons" x1="50%" y1="35%" x2="80%" y2="75%" stroke="#cbd5e1" stroke-width="3" stroke-dasharray="6,6" />
+                    </svg>
+
+                    <!-- CENTER HUB BUBBLE (Largest Bubble: Searched Product + Discount Slider) -->
+                    <div class="relative z-10 max-w-xl mx-auto">
+                        <div id="center-hub-bubble" class="bg-white border-4 border-rose-900 rounded-[2.25rem] p-5 sm:p-7 shadow-xl shadow-rose-900/10 transition-all">
+                            <div class="flex flex-col items-center text-center">
+                                <span id="res-sku-label" class="text-[11px] font-bold px-3 py-1 bg-rose-100 text-rose-900 rounded-full uppercase tracking-wider">SKU Match Found</span>
+                                <h3 id="res-sku-val" class="text-lg sm:text-xl font-mono font-extrabold text-slate-900 mt-1.5"></h3>
+                                <p id="res-desc" class="text-xs sm:text-sm font-medium text-slate-600 mt-1 max-w-md line-clamp-2"></p>
+                            </div>
+
+                            <!-- Sell / StorEDLP Price Selector Pills -->
+                            <div id="res-prices-grid" class="grid grid-cols-1 sm:grid-cols-2 gap-3 mt-4 pt-4 border-t border-slate-100">
+                                <!-- Dynamic pricing cards -->
+                            </div>
+
+                            <!-- Center Hub Integrated Discount Slider -->
+                            <div id="hub-discount-box" class="mt-4 pt-3.5 border-t border-slate-100 bg-slate-50/90 rounded-2xl p-3.5 border">
+                                <label class="flex items-center justify-between cursor-pointer select-none">
+                                    <div class="flex items-center space-x-2.5">
+                                        <input type="checkbox" id="chk-discount" onchange="toggleDiscountWidget()" class="w-4 h-4 text-rose-900 rounded border-slate-300 focus:ring-rose-900">
+                                        <span class="text-xs sm:text-sm font-bold text-slate-800">Item Discount (Before Tax)</span>
+                                    </div>
+                                    <span id="discount-val-label" class="text-xs font-extrabold brand-red-text bg-rose-100 px-2.5 py-1 rounded-full">10%</span>
+                                </label>
+                                <div id="discount-slider-container" class="hidden mt-3 pt-2.5 border-t border-slate-200">
+                                    <div class="flex justify-between text-[11px] text-slate-500 mb-1">
+                                        <span>5%</span>
+                                        <span class="font-semibold text-slate-700">Slide to adjust % off item</span>
+                                        <span>15%</span>
+                                    </div>
+                                    <input type="range" id="discount-range" min="5" max="15" step="1" value="10" oninput="onDiscountSliderChange(this.value)" class="w-full accent-rose-900 cursor-pointer">
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+
+                    <!-- Vertical Connector Stem on Mobile -->
+                    <div class="flex md:hidden justify-center my-1">
+                        <div class="w-1 h-5 bg-slate-300 rounded-full"></div>
+                    </div>
+
+                    <!-- THREE OUTER SPOKE BUBBLES -->
+                    <div id="res-customer-options" class="relative z-10 grid grid-cols-1 md:grid-cols-3 gap-4 mt-2 md:mt-8 items-stretch">
+                        
+                        <!-- SPOKE BUBBLE 1: SOUNDCARE COVERAGE -->
+                        <div id="bubble-soundcare" onclick="handleBubbleCardClick(event, 'soundcare')" class="spoke-bubble spoke-bubble-inactive cursor-pointer bg-white border-2 border-slate-300 rounded-[2rem] p-4 sm:p-5 shadow-md flex flex-col justify-between select-none">
+                            <div>
+                                <div class="flex items-center justify-between gap-2 mb-2">
+                                    <div class="flex items-center space-x-2">
+                                        <div id="icon-soundcare" class="w-9 h-9 rounded-full bg-slate-200 text-slate-600 flex items-center justify-center text-sm shrink-0 transition-colors">
+                                            <i class="fa-solid fa-shield-halved"></i>
+                                        </div>
+                                        <div>
+                                            <h4 class="text-sm font-extrabold text-slate-900 leading-tight">SoundCare</h4>
+                                            <span class="text-[10px] font-semibold text-slate-500 uppercase tracking-wider">Protection Plan</span>
+                                        </div>
+                                    </div>
+                                    <input type="checkbox" id="chk-soundcare" onchange="toggleSoundcareWidget()" onclick="event.stopPropagation()" class="w-5 h-5 text-rose-900 rounded-full border-slate-300 focus:ring-rose-900 cursor-pointer">
+                                </div>
+
+                                <div id="soundcare-inactive-hint" class="mt-3 text-center py-4 px-2 bg-slate-50 rounded-2xl border border-dashed border-slate-200">
+                                    <p class="text-xs font-semibold text-slate-600">Tap bubble to add coverage</p>
+                                    <p class="text-[11px] text-slate-400 mt-0.5">2-Yr, 3-Yr, 5-Yr & IMA options</p>
+                                </div>
+
+                                <div id="soundcare-term-container" class="hidden mt-3 pt-3 border-t border-slate-100 space-y-2" onclick="event.stopPropagation()">
+                                    <div class="grid grid-cols-2 gap-1.5">
+                                        <button type="button" id="btn-term-2" onclick="setSoundcareTerm(2)" class="py-1.5 px-2 text-[11px] font-bold rounded-xl border transition-all text-center">2-Yr Plan</button>
+                                        <button type="button" id="btn-term-3" onclick="setSoundcareTerm(3)" class="py-1.5 px-2 text-[11px] font-bold rounded-xl border transition-all text-center">3-Yr Plan</button>
+                                        <button type="button" id="btn-term-5" onclick="setSoundcareTerm(5)" class="py-1.5 px-2 text-[11px] font-bold rounded-xl border transition-all text-center">5-Yr Plan</button>
+                                        <button type="button" id="btn-term-ima" onclick="setSoundcareTerm('ima')" class="py-1.5 px-2 text-[11px] font-bold rounded-xl border transition-all text-center">2-Yr IMA</button>
+                                    </div>
+                                    <div id="soundcare-cost-preview" class="text-[11px] text-slate-700 font-semibold bg-rose-50/70 p-2 rounded-xl text-center"></div>
+                                </div>
+                            </div>
+
+                            <div class="mt-3 pt-2 border-t border-slate-100 flex items-center justify-between">
+                                <span id="soundcare-badge" class="text-[11px] font-bold text-slate-500 bg-slate-100 px-2.5 py-0.5 rounded-full">Tap to Activate</span>
+                                <span id="soundcare-bubble-price" class="text-xs font-extrabold text-slate-400">+$0.00</span>
+                            </div>
+                        </div>
+
+                        <!-- SPOKE BUBBLE 2: RECOMMENDED ACCESSORIES & ADD-ONS -->
+                        <div id="bubble-accessories" onclick="handleBubbleCardClick(event, 'accessories')" class="spoke-bubble spoke-bubble-inactive cursor-pointer bg-white border-2 border-slate-300 rounded-[2rem] p-4 sm:p-5 shadow-md flex flex-col justify-between select-none">
+                            <div>
+                                <div class="flex items-center justify-between gap-2 mb-2">
+                                    <div class="flex items-center space-x-2">
+                                        <div id="icon-accessories" class="w-9 h-9 rounded-full bg-slate-200 text-slate-600 flex items-center justify-center text-sm shrink-0 transition-colors">
+                                            <i class="fa-solid fa-guitar"></i>
+                                        </div>
+                                        <div>
+                                            <h4 class="text-sm font-extrabold text-slate-900 leading-tight">Accessories</h4>
+                                            <span class="text-[10px] font-semibold text-slate-500 uppercase tracking-wider">Essential Gear</span>
+                                        </div>
+                                    </div>
+                                    <input type="checkbox" id="chk-accessories" onchange="toggleAccessoriesWidget()" onclick="event.stopPropagation()" class="w-5 h-5 text-rose-900 rounded-full border-slate-300 focus:ring-rose-900 cursor-pointer">
+                                </div>
+
+                                <div id="accessories-inactive-hint" class="mt-3 text-center py-4 px-2 bg-slate-50 rounded-2xl border border-dashed border-slate-200">
+                                    <p class="text-xs font-semibold text-slate-600">Tap bubble to pitch gear</p>
+                                    <p id="accessories-preview-count" class="text-[11px] text-slate-400 mt-0.5">Recommended add-ons</p>
+                                </div>
+
+                                <div id="simple-accessories-container" class="hidden mt-3 pt-3 border-t border-slate-100 space-y-2" onclick="event.stopPropagation()">
+                                    <div id="simple-accessories-list" class="space-y-1.5 max-h-40 overflow-y-auto pr-0.5">
+                                        <!-- Populated dynamically from accessoryKeywordRules -->
+                                    </div>
+                                    <!-- Quick Custom SKU input inside bubble -->
+                                    <div class="flex gap-1.5 pt-1">
+                                        <input type="number" pattern="[0-9]*" inputmode="numeric" id="simple-custom-acc-input" onkeydown="if(event.key==='Enter'){event.preventDefault(); addSimpleCustomAccessory();}" placeholder="Add SKU..." class="w-full px-2.5 py-1.5 bg-slate-50 border border-slate-200 rounded-xl text-base md:text-[11px] font-medium focus:outline-none focus:border-rose-900">
+                                        <button type="button" onclick="addSimpleCustomAccessory()" class="bg-slate-900 hover:bg-slate-800 text-white font-bold px-2.5 py-1.5 rounded-xl text-xs shrink-0">+</button>
+                                    </div>
+                                </div>
+                            </div>
+
+                            <div class="mt-3 pt-2 border-t border-slate-100 flex items-center justify-between">
+                                <span id="accessories-badge" class="text-[11px] font-bold text-slate-500 bg-slate-100 px-2.5 py-0.5 rounded-full">Tap to Activate</span>
+                                <span id="accessories-bubble-price" class="text-xs font-extrabold text-slate-400">+$0.00</span>
+                            </div>
+                        </div>
+
+                        <!-- SPOKE BUBBLE 3: LESSONS PROMO ($99 FIRST MONTH) -->
+                        <div id="bubble-lessons" onclick="handleBubbleCardClick(event, 'lessons')" class="spoke-bubble spoke-bubble-inactive cursor-pointer bg-white border-2 border-slate-300 rounded-[2rem] p-4 sm:p-5 shadow-md flex flex-col justify-between select-none">
+                            <div>
+                                <div class="flex items-center justify-between gap-2 mb-2">
+                                    <div class="flex items-center space-x-2">
+                                        <div id="icon-lessons" class="w-9 h-9 rounded-full bg-slate-200 text-slate-600 flex items-center justify-center text-sm shrink-0 transition-colors">
+                                            <i class="fa-solid fa-music"></i>
+                                        </div>
+                                        <div>
+                                            <h4 class="text-sm font-extrabold text-slate-900 leading-tight">Lessons</h4>
+                                            <span class="text-[10px] font-semibold text-slate-500 uppercase tracking-wider">First Month Promo</span>
+                                        </div>
+                                    </div>
+                                    <input type="checkbox" id="chk-lessons" onchange="toggleLessonsWidget()" onclick="event.stopPropagation()" class="w-5 h-5 text-rose-900 rounded-full border-slate-300 focus:ring-rose-900 cursor-pointer">
+                                </div>
+
+                                <div id="lessons-inactive-hint" class="mt-3 text-center py-4 px-2 bg-slate-50 rounded-2xl border border-dashed border-slate-200">
+                                    <p class="text-xs font-semibold text-slate-600">Tap bubble to add Lessons</p>
+                                    <p class="text-[11px] text-slate-400 mt-0.5">$99 First Month Special</p>
+                                </div>
+
+                                <div id="lessons-active-details" class="hidden mt-3 pt-3 border-t border-slate-100 space-y-2">
+                                    <div class="bg-rose-50 border border-rose-200 rounded-2xl p-3 text-center">
+                                        <span class="inline-block text-[10px] font-extrabold uppercase tracking-wider bg-rose-900 text-white px-2 py-0.5 rounded-full mb-1">Limited Time Offer</span>
+                                        <div class="text-xl font-extrabold brand-red-text">$99.00</div>
+                                        <p class="text-[11px] font-semibold text-slate-700 mt-0.5">First Month of Private Lessons</p>
+                                        <p class="text-[10px] text-slate-500 mt-1">Tax-exempt instructional tuition</p>
+                                    </div>
+                                </div>
+                            </div>
+
+                            <div class="mt-3 pt-2 border-t border-slate-100 flex items-center justify-between">
+                                <span id="lessons-badge" class="text-[11px] font-bold text-slate-500 bg-slate-100 px-2.5 py-0.5 rounded-full">Tap to Activate</span>
+                                <span id="lessons-bubble-price" class="text-xs font-extrabold text-slate-400">+$99.00</span>
+                            </div>
+                        </div>
+
+                    </div>
+                </div>
+
+                <!-- Customer Financing Options Bar -->
+                <div id="financing-wrapper-card" class="bg-white border border-slate-200 rounded-2xl p-4 shadow-sm transition-all">
+                    <label class="flex items-center justify-between cursor-pointer select-none">
+                        <div class="flex items-center space-x-3">
+                            <input type="checkbox" id="chk-financing" onchange="toggleFinancingWidget()" class="w-4 h-4 text-rose-900 rounded border-slate-300 focus:ring-rose-900">
+                            <span class="text-sm font-semibold text-slate-800">Customer Financing Options</span>
+                        </div>
+                        <span id="financing-badge" class="text-xs font-bold text-slate-500 bg-slate-200 px-2.5 py-1 rounded-lg">Installments</span>
+                    </label>
+                    <div id="financing-term-container" class="hidden mt-3 pt-3 border-t border-slate-200 space-y-2">
+                        <span id="financing-info-text" class="text-xs font-medium text-slate-500 block">Select available installment plan:</span>
+                        <div id="financing-buttons-grid" class="grid grid-cols-1 sm:grid-cols-3 gap-2">
+                            <!-- Dynamic installment buttons -->
+                        </div>
+                    </div>
+                </div>
+
+                <!-- Out-The-Door Whole Solution Total Banner -->
+                <div class="brand-red text-white p-5 rounded-2xl shadow-lg flex flex-col sm:flex-row justify-between items-start sm:items-center gap-3">
                     <div>
-                        <span id="res-sku-label" class="text-xs font-bold px-2.5 py-1 bg-rose-100 text-rose-900 rounded-lg uppercase tracking-wider">SKU Match Found</span>
-                        <h3 id="res-sku-val" class="text-base sm:text-lg font-mono font-bold text-slate-900 mt-1.5"></h3>
-                    </div>
-                    <div class="flex items-center space-x-2 bg-slate-50 px-3 py-1.5 rounded-xl border border-slate-200">
-                        <input type="checkbox" id="chk-printlist" onchange="togglePrintlistSku(this.checked)" class="w-4 h-4 text-rose-900 rounded border-slate-300 focus:ring-rose-900 cursor-pointer">
-                        <label for="chk-printlist" class="text-xs font-semibold text-slate-700 cursor-pointer select-none">Reprint Pop</label>
-                    </div>
-                </div>
-
-                <div class="mt-3 text-sm text-slate-600 bg-slate-50 p-3.5 rounded-xl border border-slate-100">
-                    <span class="font-semibold text-slate-700">Description:</span> <span id="res-desc"></span>
-                </div>
-
-                <div id="res-prices-grid" class="grid grid-cols-1 sm:grid-cols-2 gap-4 mt-4 pt-4 border-t border-slate-100">
-                    <!-- Dynamic pricing cards -->
-                </div>
-
-                <div id="res-customer-options" class="mt-5 pt-5 border-t border-slate-100 space-y-4">
-                    <h4 class="text-xs font-bold text-slate-700 uppercase tracking-wider">Customer Options & Add-ons</h4>
-
-                    <div class="bg-slate-50 border border-slate-200 rounded-xl p-3.5 sm:p-4 transition-all">
-                        <label class="flex items-center justify-between cursor-pointer select-none">
-                            <div class="flex items-center space-x-3">
-                                <input type="checkbox" id="chk-discount" onchange="toggleDiscountWidget()" class="w-4 h-4 text-rose-900 rounded border-slate-300 focus:ring-rose-900">
-                                <span class="text-sm font-semibold text-slate-800">Discount (before tax)</span>
-                            </div>
-                            <span id="discount-val-label" class="text-xs font-bold brand-red-text bg-rose-100 px-2.5 py-1 rounded-lg">10%</span>
-                        </label>
-                        <div id="discount-slider-container" class="hidden mt-3 pt-3 border-t border-slate-200">
-                            <div class="flex justify-between text-xs text-slate-500 mb-1">
-                                <span>5%</span>
-                                <span class="font-semibold text-slate-700">Drag to adjust discount percentage</span>
-                                <span>15%</span>
-                            </div>
-                            <input type="range" id="discount-range" min="5" max="15" step="1" value="10" oninput="onDiscountSliderChange(this.value)" class="w-full accent-rose-900 cursor-pointer">
-                        </div>
-                    </div>
-
-                    <div class="bg-slate-50 border border-slate-200 rounded-xl p-3.5 sm:p-4 transition-all">
-                        <label class="flex items-center justify-between cursor-pointer select-none">
-                            <div class="flex items-center space-x-3">
-                                <input type="checkbox" id="chk-soundcare" onchange="toggleSoundcareWidget()" class="w-4 h-4 text-rose-900 rounded border-slate-300 focus:ring-rose-900">
-                                <span class="text-sm font-semibold text-slate-800">Add Coverage</span>
-                            </div>
-                            <span id="soundcare-badge" class="text-xs font-bold text-slate-500 bg-slate-200 px-2.5 py-1 rounded-lg">Optional</span>
-                        </label>
-                        <div id="soundcare-term-container" class="hidden mt-3 pt-3 border-t border-slate-200 space-y-2">
-                            <span class="text-xs font-medium text-slate-500 block">Select coverage plan:</span>
-                            <div class="grid grid-cols-2 sm:grid-cols-4 gap-2">
-                                <button type="button" id="btn-term-2" onclick="setSoundcareTerm(2)" class="py-2 px-3 text-xs font-semibold rounded-lg border transition-all text-center">2-Yr SoundCare</button>
-                                <button type="button" id="btn-term-3" onclick="setSoundcareTerm(3)" class="py-2 px-3 text-xs font-semibold rounded-lg border transition-all text-center">3-Yr SoundCare</button>
-                                <button type="button" id="btn-term-5" onclick="setSoundcareTerm(5)" class="py-2 px-3 text-xs font-semibold rounded-lg border transition-all text-center">5-Yr SoundCare</button>
-                                <button type="button" id="btn-term-ima" onclick="setSoundcareTerm('ima')" class="py-2 px-3 text-xs font-semibold rounded-lg border transition-all text-center">2-Year IMA</button>
-                            </div>
-                            <div id="soundcare-cost-preview" class="text-xs text-slate-600 font-medium mt-1"></div>
-                        </div>
-                    </div>
-
-                    <div class="bg-slate-50 border border-slate-200 rounded-xl p-3.5 sm:p-4 transition-all">
-                        <label class="flex items-center justify-between cursor-pointer select-none">
-                            <div class="flex items-center space-x-3">
-                                <input type="checkbox" id="chk-financing" onchange="toggleFinancingWidget()" class="w-4 h-4 text-rose-900 rounded border-slate-300 focus:ring-rose-900">
-                                <span class="text-sm font-semibold text-slate-800">Customer Financing Options</span>
-                            </div>
-                            <span id="financing-badge" class="text-xs font-bold text-slate-500 bg-slate-200 px-2.5 py-1 rounded-lg">Installments</span>
-                        </label>
-                        <div id="financing-term-container" class="hidden mt-3 pt-3 border-t border-slate-200 space-y-2">
-                            <span id="financing-info-text" class="text-xs font-medium text-slate-500 block">Select available installment plan:</span>
-                            <div id="financing-buttons-grid" class="grid grid-cols-1 sm:grid-cols-3 gap-2">
-                                <!-- Dynamic installment buttons -->
-                            </div>
-                        </div>
-                    </div>
-
-                </div>
-
-                <div class="mt-5 brand-red text-white p-5 rounded-2xl shadow-md flex flex-col sm:flex-row justify-between items-start sm:items-center gap-3">
-                    <div>
-                        <span class="text-xs uppercase font-bold tracking-wider text-rose-200">Out-The-Door Total</span>
+                        <span class="text-xs uppercase font-bold tracking-wider text-rose-200">Whole Solution Out-The-Door Total</span>
                         <div id="breakdown-tax-label" class="text-xs text-rose-100 mt-0.5">Includes Tax</div>
                     </div>
                     <div class="text-right">
@@ -218,11 +373,11 @@
                     </div>
                 </div>
 
-                <!-- Generate Quote Button -->
-                <div class="mt-4 pt-4 border-t border-slate-100 flex justify-end">
-                    <button onclick="openQuoteModal()" class="w-full sm:w-auto bg-slate-900 hover:bg-slate-800 text-white font-semibold px-6 py-3 rounded-xl text-sm transition-all shadow-md flex items-center justify-center space-x-2">
-                        <i class="fa-solid fa-file-pdf brand-red-text"></i>
-                        <span>Generate Quote</span>
+                <!-- Generate Complex Quote Button -->
+                <div class="flex justify-end">
+                    <button onclick="openQuoteModal()" class="w-full sm:w-auto bg-slate-900 hover:bg-slate-800 text-white font-semibold px-6 py-3.5 rounded-xl text-sm transition-all shadow-md flex items-center justify-center space-x-2">
+                        <i class="fa-solid fa-file-pdf text-rose-400"></i>
+                        <span>Build Complex Quote (PDF)</span>
                     </button>
                 </div>
 
@@ -278,7 +433,7 @@
                             <span class="absolute inset-y-0 left-0 pl-3.5 flex items-center pointer-events-none text-slate-400">
                                 <i class="fa-solid fa-barcode"></i>
                             </span>
-                            <input type="number" pattern="[0-9]*" inputmode="numeric" id="cycle-manual-sku-input" onkeydown="handleCycleManualKeydown(event)" placeholder="Type SKU to count" class="w-full pl-10 pr-4 py-3 bg-slate-50 border border-slate-200 rounded-xl text-sm font-medium focus:outline-none focus:ring-2 focus:ring-rose-900/20 focus:border-rose-900 transition-all">
+                            <input type="number" pattern="[0-9]*" inputmode="numeric" id="cycle-manual-sku-input" onkeydown="handleCycleManualKeydown(event)" placeholder="Type SKU to count" class="w-full pl-10 pr-4 py-3 bg-slate-50 border border-slate-200 rounded-xl text-base md:text-sm font-medium focus:outline-none focus:ring-2 focus:ring-rose-900/20 focus:border-rose-900 transition-all">
                         </div>
                         <button onclick="submitCycleManualSku()" class="brand-red hover:opacity-95 text-white font-semibold px-4 sm:px-6 py-3 rounded-xl text-sm transition-all shadow-md shadow-rose-900/20 flex items-center space-x-2 shrink-0">
                             <span>Count</span>
@@ -356,7 +511,14 @@
                 <h3 class="text-base font-bold text-slate-900 border-b border-slate-100 pb-3">Application & Database Settings</h3>
                 
                 <div class="space-y-4 pb-4 border-b border-slate-100">
-                    <h4 class="text-xs font-bold text-slate-700 uppercase tracking-wider">State Tax & Coverage Tax Settings</h4>
+                    <div class="flex flex-wrap items-center justify-between gap-2">
+                        <h4 class="text-xs font-bold text-slate-700 uppercase tracking-wider">State Tax & Coverage Tax Settings</h4>
+                        <button type="button" onclick="detectLocationDefaults(true)" class="text-[11px] font-semibold brand-red-text bg-rose-50 hover:bg-rose-100 border border-rose-200 px-2.5 py-1 rounded-lg transition-all flex items-center space-x-1.5">
+                            <i class="fa-solid fa-location-crosshairs"></i>
+                            <span>Auto-Detect Location Defaults</span>
+                        </button>
+                    </div>
+                    <p id="location-detect-status" class="text-[11px] text-slate-500">Checking location for regional defaults...</p>
                     <div class="grid grid-cols-1 sm:grid-cols-2 gap-4">
                         <div>
                             <label class="block text-xs font-medium text-slate-600 mb-1">State Tax Rate (%)</label>
@@ -408,62 +570,74 @@
                         <span class="italic text-slate-400">No cycle count spreadsheet loaded yet.</span>
                     </div>
                 </div>
-            </div>
-        </div>
 
-        <!-- CATEGORY SELECTION MODAL FOR CYCLE COUNT -->
-        <div id="cycle-category-modal" class="hidden fixed inset-0 z-50 bg-slate-900/60 backdrop-blur-xs flex items-center justify-center p-4 animate-fade-in">
-            <div class="bg-white rounded-2xl max-w-md w-full p-6 shadow-2xl border border-slate-200 space-y-4">
-                <div class="flex items-center space-x-3">
-                    <div class="w-10 h-10 rounded-xl brand-red text-white flex items-center justify-center font-bold text-lg shrink-0">
-                        <i class="fa-solid fa-filter"></i>
+                <!-- Recommended Accessories Default Editor -->
+                <div class="space-y-3 pt-4 border-t border-slate-100">
+                    <div class="flex items-center justify-between">
+                        <div>
+                            <h4 class="text-xs font-bold text-slate-700 uppercase tracking-wider">Recommended Accessories Defaults</h4>
+                            <p class="text-xs text-slate-500 mt-0.5">Customize which accessory SKUs auto-load for each instrument keyword group.</p>
+                        </div>
+                        <button type="button" onclick="toggleAccessoryEditor()" class="bg-slate-900 hover:bg-slate-800 text-white font-semibold px-3.5 py-2 rounded-xl text-xs transition-all shadow-xs flex items-center space-x-1.5 shrink-0">
+                            <i id="acc-editor-chevron" class="fa-solid fa-chevron-down text-[10px] transition-transform"></i>
+                            <span id="acc-editor-toggle-label">Open Editor</span>
+                        </button>
                     </div>
-                    <div>
-                        <h3 class="text-base font-bold text-slate-900">Select Cycle Count Category</h3>
-                        <p class="text-xs text-slate-500">Choose which item group to load to optimize and filter your count.</p>
+
+                    <div id="accessory-editor-panel" class="hidden space-y-3 pt-2 animate-fade-in">
+                        <div class="flex flex-wrap items-center justify-between gap-2 bg-slate-50 p-3 rounded-xl border border-slate-200">
+                            <span id="acc-rules-status-text" class="text-[11px] font-medium text-slate-600">Using built-in accessory recommendations.</span>
+                            <button type="button" onclick="resetAccessoryRulesToDefault()" class="text-[11px] font-bold brand-red-text hover:underline">Reset All to Defaults</button>
+                        </div>
+                        <div id="accessory-rules-editor-list" class="space-y-2.5 max-h-96 overflow-y-auto pr-1">
+                            <!-- Dynamically populated keyword groups -->
+                        </div>
                     </div>
                 </div>
 
-                <div class="space-y-2 pt-2">
-                    <button type="button" onclick="confirmCategorySelection('BO Instr')" class="w-full text-left px-4 py-3 rounded-xl border border-slate-200 hover:border-rose-900 hover:bg-rose-50/50 transition-all flex items-center justify-between group">
-                        <span class="text-xs font-semibold text-slate-800 group-hover:text-rose-950">Band & Orchestra Instruments (BO Instr)</span>
-                        <i class="fa-solid fa-chevron-right text-slate-400 group-hover:text-rose-900 text-xs"></i>
-                    </button>
-                    <button type="button" onclick="confirmCategorySelection('BO Acces')" class="w-full text-left px-4 py-3 rounded-xl border border-slate-200 hover:border-rose-900 hover:bg-rose-50/50 transition-all flex items-center justify-between group">
-                        <span class="text-xs font-semibold text-slate-800 group-hover:text-rose-950">Band & Orchestra Accessories (BO Acces)</span>
-                        <i class="fa-solid fa-chevron-right text-slate-400 group-hover:text-rose-900 text-xs"></i>
-                    </button>
-                    <button type="button" onclick="confirmCategorySelection('Combo Inst')" class="w-full text-left px-4 py-3 rounded-xl border border-slate-200 hover:border-rose-900 hover:bg-rose-50/50 transition-all flex items-center justify-between group">
-                        <span class="text-xs font-semibold text-slate-800 group-hover:text-rose-950">Combo Instruments (Combo Inst)</span>
-                        <i class="fa-solid fa-chevron-right text-slate-400 group-hover:text-rose-900 text-xs"></i>
-                    </button>
-                    <button type="button" onclick="confirmCategorySelection('Combo Acc')" class="w-full text-left px-4 py-3 rounded-xl border border-slate-200 hover:border-rose-900 hover:bg-rose-50/50 transition-all flex items-center justify-between group">
-                        <span class="text-xs font-semibold text-slate-800 group-hover:text-rose-950">Combo Accessories (Combo Acc)</span>
-                        <i class="fa-solid fa-chevron-right text-slate-400 group-hover:text-rose-900 text-xs"></i>
-                    </button>
-                    <button type="button" onclick="confirmCategorySelection('Print')" class="w-full text-left px-4 py-3 rounded-xl border border-slate-200 hover:border-rose-900 hover:bg-rose-50/50 transition-all flex items-center justify-between group">
-                        <span class="text-xs font-semibold text-slate-800 group-hover:text-rose-950">Print</span>
-                        <i class="fa-solid fa-chevron-right text-slate-400 group-hover:text-rose-900 text-xs"></i>
-                    </button>
-                    <button type="button" onclick="confirmCategorySelection('ALL')" class="w-full text-left px-4 py-3 rounded-xl border border-slate-200 hover:border-slate-400 hover:bg-slate-50 transition-all flex items-center justify-between group">
-                        <span class="text-xs font-semibold text-slate-600 group-hover:text-slate-900">All Categories (No Filter)</span>
-                        <i class="fa-solid fa-chevron-right text-slate-400 text-xs"></i>
-                    </button>
+                <!-- PDF Quote Footer Promo Text Editor -->
+                <div class="space-y-3 pt-4 border-t border-slate-100">
+                    <div class="flex items-center justify-between">
+                        <div>
+                            <h4 class="text-xs font-bold text-slate-700 uppercase tracking-wider">PDF Complex Quote Footer Promo Text</h4>
+                            <p class="text-xs text-slate-500 mt-0.5">Edit the promotional text printed at the bottom of generated PDF quotes.</p>
+                        </div>
+                        <button type="button" onclick="togglePromoEditor()" class="bg-slate-900 hover:bg-slate-800 text-white font-semibold px-3.5 py-2 rounded-xl text-xs transition-all shadow-xs flex items-center space-x-1.5 shrink-0">
+                            <i id="promo-editor-chevron" class="fa-solid fa-chevron-down text-[10px] transition-transform"></i>
+                            <span id="promo-editor-toggle-label">Open Editor</span>
+                        </button>
+                    </div>
+
+                    <div id="promo-editor-panel" class="hidden space-y-3 pt-2 animate-fade-in">
+                        <div class="flex flex-wrap items-center justify-between gap-2 bg-slate-50 p-3 rounded-xl border border-slate-200">
+                            <span id="promo-text-status" class="text-[11px] font-medium text-slate-600">Loading cloud default promo text...</span>
+                            <button type="button" onclick="resetPromoTextToCloudDefault()" class="text-[11px] font-bold brand-red-text hover:underline">Reset to Cloud Default</button>
+                        </div>
+                        <div>
+                            <textarea id="pdf-promo-textarea" rows="5" placeholder="Enter promotional text for the bottom of PDF quotes..." class="w-full p-3 bg-slate-50 border border-slate-200 rounded-xl text-base md:text-xs font-medium text-slate-800 focus:outline-none focus:ring-2 focus:ring-rose-900/20 focus:border-rose-900 transition-all"></textarea>
+                        </div>
+                        <div class="flex justify-end">
+                            <button type="button" onclick="saveCustomPromoText()" class="brand-red hover:opacity-95 text-white font-semibold px-4 py-2 rounded-xl text-xs transition-all shadow-sm flex items-center space-x-1.5">
+                                <i class="fa-solid fa-floppy-disk"></i>
+                                <span>Save Promo Text</span>
+                            </button>
+                        </div>
+                    </div>
                 </div>
             </div>
         </div>
 
-        <!-- GENERATE QUOTE MODAL -->
+        <!-- COMPLEX QUOTE MODAL -->
         <div id="quote-modal" class="hidden fixed inset-0 z-50 bg-slate-900/60 backdrop-blur-xs flex items-center justify-center p-3 sm:p-4 animate-fade-in overflow-y-auto">
             <div class="bg-white rounded-2xl max-w-xl w-full p-4 sm:p-8 shadow-2xl border border-slate-200 space-y-4 my-6">
                 <div class="flex items-center justify-between border-b border-slate-100 pb-3">
                     <div class="flex items-center space-x-3">
                         <div class="w-10 h-10 rounded-xl bg-slate-900 text-white flex items-center justify-center font-bold text-lg shrink-0">
-                            <i class="fa-solid fa-file-pdf brand-red-text"></i>
+                            <i class="fa-solid fa-file-pdf text-rose-400"></i>
                         </div>
                         <div>
-                            <h3 class="text-base font-bold text-slate-900">Generate Customer Quote</h3>
-                            <p class="text-xs text-slate-500">Fill in quote details and select recommended accessories.</p>
+                            <h3 class="text-base font-bold text-slate-900">Generate Complex Customer Quote</h3>
+                            <p class="text-xs text-slate-500">Includes your active Simple Quote bubbles, customer info & equity.</p>
                         </div>
                     </div>
                     <button onclick="closeQuoteModal()" class="text-slate-400 hover:text-slate-600 text-xl font-bold px-2">&times;</button>
@@ -501,6 +675,18 @@
                             <label class="block font-semibold text-slate-700 mb-1">Notes</label>
                             <input type="text" id="quote-notes" placeholder="Context for other Associates" class="w-full px-3 py-2 bg-slate-50 border border-slate-200 rounded-xl text-xs font-medium focus:outline-none focus:ring-2 focus:ring-rose-900/20">
                         </div>
+                    </div>
+
+                    <!-- Lessons Promo Sync Toggle in Complex Quote -->
+                    <div class="bg-slate-50 border border-slate-200 rounded-xl p-3.5 flex items-center justify-between">
+                        <label class="flex items-center space-x-3 cursor-pointer select-none">
+                            <input type="checkbox" id="chk-quote-lessons" class="w-4 h-4 text-rose-900 rounded border-slate-300 focus:ring-rose-900">
+                            <div>
+                                <span class="font-semibold text-slate-800 block">Include First Month Lessons Promo</span>
+                                <span class="text-[11px] text-slate-500">Tax-exempt instructional tuition special</span>
+                            </div>
+                        </label>
+                        <span class="font-bold brand-red-text text-xs">$99.00</span>
                     </div>
 
                     <!-- Equity Checkbox & Input -->
@@ -555,8 +741,8 @@
         let productDatabase = {}; // Key: SKU string, Value: { desc, sell, edlp }
         let loadedFilesData = [];
         let currentTaxRate = 7.0;
-        let exemptSoundcareTax = false; // Default false means tax SoundCare by default
-        let applyVaTax = false; // Default false; when true, adds tax on 50% of the SoundCare cost
+        let exemptSoundcareTax = false; 
+        let applyVaTax = false; 
         let isCameraActive = false;
         let isCycleCameraActive = false;
         
@@ -567,18 +753,19 @@
         let currentDiscountPercent = 10;
         let currentSoundcareTerm = 2; // 2, 3, 5, or 'ima'
         let currentFinancingMonths = 6; // 6, 24, or 36
+        const LESSONS_PROMO_PRICE = 99.00;
+
+        // Shared Accessories State (Synchronized between Simple Quote Bubble & Complex Quote Modal)
+        let activeItemAccessories = []; // Array of { sku, name, price, checked, isCustom }
 
         // Printlist state
         let printlistSkus = [];
 
         // Cycle Count state variables
-        let cycleInventoryData = []; // Array of { sku, desc, expectedQty, foundQty }
+        let cycleInventoryData = []; 
         let rawCycleParsedRows = []; 
         let pendingCycleSku = null;
         let activeCycleCategoryFilter = 'ALL';
-
-        // Custom added accessories list in quote modal
-        let customQuoteAccessories = [];
 
         // Cloud Raw URLs for automated weekly pricing updates
         const cloudPricingUrls = [
@@ -586,28 +773,190 @@
             "https://raw.githubusercontent.com/ZacWood96/SKUScanner-Pricing-Files/main/SECONDARY_PRICE_FILE.xlsx"
         ];
 
+        // Cloud Raw URL for PDF Footer Promo Text JSON
+        // Expected JSON format: { "promoText": "Your promotional message here..." }
+        const cloudPromoJsonUrl = "https://raw.githubusercontent.com/ZacWood96/SKUScanner-Pricing-Files/main/QUOTE_PROMO.json";
+
+        const FALLBACK_PROMO_TEXT = "Ask any of our associates about taking a free trial lesson with any of our professional instructors!\n\nSign up today to get $99 for your first month of private lessons!\n\nOther family members ready to join? Families who sign up more than one student get 10% off each student’s lessons!";
+        let cloudDefaultPromoText = FALLBACK_PROMO_TEXT;
+        let activePromoText = FALLBACK_PROMO_TEXT;
+
+        // US State Default Tax Rates & SoundCare Rules
+        const stateTaxDefaults = {
+            "AL": { rate: 9.0, exemptSc: false, vaTax: false },
+            "AK": { rate: 1.8, exemptSc: false, vaTax: false },
+            "AZ": { rate: 8.4, exemptSc: false, vaTax: false },
+            "AR": { rate: 9.5, exemptSc: false, vaTax: false },
+            "CA": { rate: 8.8, exemptSc: true, vaTax: false },
+            "CO": { rate: 7.8, exemptSc: true, vaTax: false },
+            "CT": { rate: 6.35, exemptSc: false, vaTax: false },
+            "DE": { rate: 0.0, exemptSc: false, vaTax: false },
+            "FL": { rate: 7.0, exemptSc: false, vaTax: false },
+            "GA": { rate: 7.0, exemptSc: true, vaTax: false },
+            "HI": { rate: 4.5, exemptSc: false, vaTax: false },
+            "ID": { rate: 6.0, exemptSc: false, vaTax: false },
+            "IL": { rate: 8.8, exemptSc: true, vaTax: false },
+            "IN": { rate: 7.0, exemptSc: true, vaTax: false },
+            "IA": { rate: 7.0, exemptSc: false, vaTax: false },
+            "KS": { rate: 8.7, exemptSc: false, vaTax: false },
+            "KY": { rate: 6.0, exemptSc: false, vaTax: false },
+            "LA": { rate: 9.5, exemptSc: false, vaTax: false },
+            "ME": { rate: 5.5, exemptSc: false, vaTax: false },
+            "MD": { rate: 6.0, exemptSc: true, vaTax: false },
+            "MA": { rate: 6.25, exemptSc: false, vaTax: false },
+            "MI": { rate: 6.0, exemptSc: false, vaTax: false },
+            "MN": { rate: 7.5, exemptSc: true, vaTax: false },
+            "MS": { rate: 7.0, exemptSc: false, vaTax: false },
+            "MO": { rate: 8.3, exemptSc: true, vaTax: false },
+            "MT": { rate: 0.0, exemptSc: false, vaTax: false },
+            "NE": { rate: 7.0, exemptSc: false, vaTax: false },
+            "NV": { rate: 8.3, exemptSc: false, vaTax: false },
+            "NH": { rate: 0.0, exemptSc: false, vaTax: false },
+            "NJ": { rate: 6.625, exemptSc: false, vaTax: false },
+            "NM": { rate: 7.6, exemptSc: false, vaTax: false },
+            "NY": { rate: 8.5, exemptSc: false, vaTax: false },
+            "NC": { rate: 7.0, exemptSc: true, vaTax: false },
+            "ND": { rate: 7.0, exemptSc: false, vaTax: false },
+            "OH": { rate: 7.25, exemptSc: false, vaTax: false },
+            "OK": { rate: 9.0, exemptSc: false, vaTax: false },
+            "OR": { rate: 0.0, exemptSc: false, vaTax: false },
+            "PA": { rate: 6.0, exemptSc: false, vaTax: false },
+            "RI": { rate: 7.0, exemptSc: false, vaTax: false },
+            "SC": { rate: 7.0, exemptSc: false, vaTax: false },
+            "SD": { rate: 6.2, exemptSc: false, vaTax: false },
+            "TN": { rate: 9.5, exemptSc: false, vaTax: false },
+            "TX": { rate: 8.25, exemptSc: true, vaTax: false },
+            "UT": { rate: 7.2, exemptSc: false, vaTax: false },
+            "VT": { rate: 6.3, exemptSc: false, vaTax: false },
+            "VA": { rate: 5.3, exemptSc: false, vaTax: true },
+            "WA": { rate: 9.4, exemptSc: false, vaTax: false },
+            "WV": { rate: 6.5, exemptSc: false, vaTax: false },
+            "WI": { rate: 5.5, exemptSc: false, vaTax: false },
+            "WY": { rate: 5.4, exemptSc: false, vaTax: false }
+        };
+
+        let startupBannerTimer = null;
+
+        function showStartupBanner(customText = null) {
+            const banner = document.getElementById('startup-settings-banner');
+            if (!banner) return;
+            if (customText) {
+                document.getElementById('startup-banner-text').innerHTML = customText;
+            }
+            banner.classList.remove('hidden');
+            if (startupBannerTimer) clearTimeout(startupBannerTimer);
+            startupBannerTimer = setTimeout(() => {
+                dismissStartupBanner();
+            }, 8000);
+        }
+
+        function dismissStartupBanner() {
+            const banner = document.getElementById('startup-settings-banner');
+            if (banner) banner.classList.add('hidden');
+            if (startupBannerTimer) {
+                clearTimeout(startupBannerTimer);
+                startupBannerTimer = null;
+            }
+        }
+
+        function applySettingsToUI(rate, exemptSc, vaTax) {
+            currentTaxRate = rate;
+            exemptSoundcareTax = exemptSc;
+            applyVaTax = vaTax;
+
+            const rateInput = document.getElementById('tax-rate-input');
+            const exemptChk = document.getElementById('chk-tax-coverage');
+            const vaChk = document.getElementById('chk-va-tax');
+
+            if (rateInput) rateInput.value = rate;
+            if (exemptChk) exemptChk.checked = exemptSc;
+            if (vaChk) vaChk.checked = vaTax;
+
+            recalculateTotals();
+        }
+
+        function saveUserSettingsOverride() {
+            try {
+                localStorage.setItem('skuScannerSettings', JSON.stringify({
+                    rate: currentTaxRate,
+                    exemptSc: exemptSoundcareTax,
+                    vaTax: applyVaTax
+                }));
+            } catch (e) {}
+        }
+
+        async function detectLocationDefaults(forceManual = false) {
+            const statusEl = document.getElementById('location-detect-status');
+            if (!forceManual) {
+                try {
+                    const savedRaw = localStorage.getItem('skuScannerSettings');
+                    if (savedRaw) {
+                        const saved = JSON.parse(savedRaw);
+                        if (saved && typeof saved.rate === 'number') {
+                            applySettingsToUI(saved.rate, !!saved.exemptSc, !!saved.vaTax);
+                            if (statusEl) statusEl.innerText = `Loaded saved store preferences (${saved.rate}% tax). Tap Auto-Detect to reset by GPS.`;
+                            showStartupBanner(`Loaded saved settings (${saved.rate}% tax). <button onclick="dismissStartupBanner(); switchTab('settings');" class="underline font-bold text-rose-300 hover:text-white ml-1">Review Settings</button>`);
+                            return;
+                        }
+                    }
+                } catch (e) {}
+            }
+
+            if (!("geolocation" in navigator)) {
+                if (statusEl) statusEl.innerText = "Browser geolocation unavailable; using standard defaults (7.0%).";
+                showStartupBanner();
+                return;
+            }
+
+            if (statusEl) statusEl.innerText = "Requesting device location to configure state tax & SoundCare rules...";
+
+            navigator.geolocation.getCurrentPosition(
+                async (position) => {
+                    try {
+                        const { latitude, longitude } = position.coords;
+                        const resp = await fetch(`https://api.bigdatacloud.net/data/reverse-geocode-client?latitude=${latitude}&longitude=${longitude}&localityLanguage=en`);
+                        const geo = await resp.json();
+                        const stateCode = (geo.principalSubdivisionCode || "").replace("US-", "").toUpperCase();
+                        const city = geo.city || geo.locality || "";
+
+                        if (stateCode && stateTaxDefaults[stateCode]) {
+                            const cfg = stateTaxDefaults[stateCode];
+                            applySettingsToUI(cfg.rate, cfg.exemptSc, cfg.vaTax);
+                            const locLabel = city ? `${city}, ${stateCode}` : stateCode;
+                            if (statusEl) statusEl.innerText = `Detected ${locLabel}: Applied ${cfg.rate}% default tax & ${stateCode} SoundCare rules.`;
+                            showStartupBanner(`Location detected (${locLabel}): Set to ${cfg.rate}% tax. <button onclick="dismissStartupBanner(); switchTab('settings');" class="underline font-bold text-rose-300 hover:text-white ml-1">Verify in Settings</button>`);
+                            if (forceManual) {
+                                alertBox(`Settings updated for ${locLabel} (${cfg.rate}% tax).`, "Location Applied");
+                            }
+                        } else {
+                            if (statusEl) statusEl.innerText = "Location detected outside mapped US defaults; please verify tax rate below.";
+                            showStartupBanner();
+                        }
+                    } catch (err) {
+                        console.error("Reverse geocode failed:", err);
+                        if (statusEl) statusEl.innerText = "Could not resolve state from coordinates; please verify tax settings manually.";
+                        showStartupBanner();
+                    }
+                },
+                (err) => {
+                    console.warn("Geolocation permission/error:", err);
+                    if (statusEl) statusEl.innerText = "Location permission declined or unavailable. Verify your local tax rate below.";
+                    showStartupBanner();
+                },
+                { timeout: 6000, maximumAge: 3600000 }
+            );
+        }
+
         // Coverage Plan SKUs mapping table
         const coverageSkusMap = {
-            2: {
-                low: "1000101", 
-                mid: "1000102",
-                high: "1000103"
-            },
-            3: {
-                low: "1000111",
-                mid: "1000112",
-                high: "1000113"
-            },
-            5: {
-                low: "1000121",
-                mid: "1000122",
-                high: "1000123"
-            },
-            ima: "1000199" // 2-Year IMA
+            2: { low: "1000101", mid: "1000102", high: "1000103" },
+            3: { low: "1000111", mid: "1000112", high: "1000113" },
+            5: { low: "1000121", mid: "1000122", high: "1000123" },
+            ima: "1000199"
         };
 
         // Keyword to Recommended Accessory SKUs mapping
-        const accessoryKeywordRules = [
+        const defaultAccessoryKeywordRules = [
             { keywords: ["keyboard", "piano"], skus: ["1154007", "0085684", "0188250"] },
             { keywords: ["electric guitar"], skus: ["1490834", "1000730", "1543698"] },
             { keywords: ["acoustic guitar"], skus: ["1403739", "1543698", "0228543"] },
@@ -620,6 +969,238 @@
             { keywords: ["trumpet"], skus: ["0164979", "0203529", "0011059"] },
             { keywords: ["trombone"], skus: ["0164978", "0203529", "0045137"] }
         ];
+
+        let accessoryKeywordRules = JSON.parse(JSON.stringify(defaultAccessoryKeywordRules));
+
+        function loadSavedAccessoryRules() {
+            try {
+                const saved = localStorage.getItem('skuScannerAccessoryRules');
+                if (saved) {
+                    const parsed = JSON.parse(saved);
+                    if (Array.isArray(parsed) && parsed.length > 0) {
+                        accessoryKeywordRules = parsed;
+                        const statusEl = document.getElementById('acc-rules-status-text');
+                        if (statusEl) statusEl.innerText = "Loaded custom accessory recommendations from this device.";
+                    }
+                }
+            } catch (e) {
+                console.error("Failed to load saved accessory rules:", e);
+            }
+        }
+
+        function saveAccessoryRulesToStorage() {
+            try {
+                localStorage.setItem('skuScannerAccessoryRules', JSON.stringify(accessoryKeywordRules));
+                const statusEl = document.getElementById('acc-rules-status-text');
+                if (statusEl) statusEl.innerText = "Custom accessory recommendations saved to this device.";
+            } catch (e) {
+                console.error("Failed to save accessory rules:", e);
+            }
+        }
+
+        function toggleAccessoryEditor() {
+            const panel = document.getElementById('accessory-editor-panel');
+            const chevron = document.getElementById('acc-editor-chevron');
+            const label = document.getElementById('acc-editor-toggle-label');
+            const isHidden = panel.classList.contains('hidden');
+
+            if (isHidden) {
+                renderAccessoryRulesEditor();
+                panel.classList.remove('hidden');
+                chevron.classList.add('rotate-180');
+                label.innerText = "Close Editor";
+            } else {
+                panel.classList.add('hidden');
+                chevron.classList.remove('rotate-180');
+                label.innerText = "Open Editor";
+            }
+        }
+
+        function renderAccessoryRulesEditor() {
+            const container = document.getElementById('accessory-rules-editor-list');
+            if (!container) return;
+            container.innerHTML = "";
+
+            accessoryKeywordRules.forEach((rule, ruleIdx) => {
+                let keywordsTitle = rule.keywords.map(k => k.charAt(0).toUpperCase() + k.slice(1)).join(" / ");
+                let skuBadgesHtml = "";
+
+                if (rule.skus.length === 0) {
+                    skuBadgesHtml = `<span class="text-[11px] text-slate-400 italic">No default SKUs assigned</span>`;
+                } else {
+                    rule.skus.forEach((rawSku, skuIdx) => {
+                        let normSku = normalizeSku(rawSku);
+                        let dbItem = productDatabase[normSku];
+                        let itemTitle = dbItem ? dbItem.desc : "Not in loaded price files";
+                        skuBadgesHtml += `
+                            <div class="inline-flex items-center space-x-1.5 bg-white border border-slate-200 rounded-lg px-2.5 py-1 text-[11px] shadow-2xs" title="${escapeHtml(itemTitle)}">
+                                <span class="font-mono font-bold text-slate-800">${normSku}</span>
+                                <span class="text-slate-500 max-w-[140px] truncate hidden sm:inline">(${escapeHtml(itemTitle)})</span>
+                                <button type="button" onclick="removeSkuFromAccessoryRule(${ruleIdx}, ${skuIdx})" class="text-slate-400 hover:text-rose-900 font-bold pl-1 leading-none">&times;</button>
+                            </div>
+                        `;
+                    });
+                }
+
+                container.innerHTML += `
+                    <div class="bg-slate-50 border border-slate-200 rounded-xl p-3 space-y-2">
+                        <div class="flex flex-wrap items-center justify-between gap-2">
+                            <div>
+                                <span class="text-xs font-bold text-slate-800">${escapeHtml(keywordsTitle)}</span>
+                                <span class="text-[10px] text-slate-400 ml-1.5">Keywords: ${escapeHtml(rule.keywords.join(", "))}</span>
+                            </div>
+                            <div class="flex items-center gap-1.5">
+                                <input type="number" pattern="[0-9]*" inputmode="numeric" id="rule-add-sku-${ruleIdx}" onkeydown="if(event.key==='Enter'){event.preventDefault(); addSkuToAccessoryRule(${ruleIdx});}" placeholder="Add SKU" class="w-28 px-2.5 py-1 bg-white border border-slate-200 rounded-lg text-base md:text-[11px] font-medium focus:outline-none focus:border-rose-900">
+                                <button type="button" onclick="addSkuToAccessoryRule(${ruleIdx})" class="brand-red hover:opacity-95 text-white font-semibold px-2.5 py-1 rounded-lg text-[11px] transition-all">Add</button>
+                            </div>
+                        </div>
+                        <div class="flex flex-wrap gap-1.5 pt-1">
+                            ${skuBadgesHtml}
+                        </div>
+                    </div>
+                `;
+            });
+        }
+
+        function addSkuToAccessoryRule(ruleIdx) {
+            const input = document.getElementById(`rule-add-sku-${ruleIdx}`);
+            if (!input) return;
+            const rawVal = input.value.trim();
+            input.value = "";
+            if (!rawVal) return;
+
+            let normSku = normalizeSku(rawVal);
+            let rule = accessoryKeywordRules[ruleIdx];
+            if (!rule) return;
+
+            if (rule.skus.some(s => normalizeSku(s) === normSku)) {
+                alertBox(`SKU ${normSku} is already in this keyword group.`, "Already Added", true);
+                return;
+            }
+
+            rule.skus.push(normSku);
+            saveAccessoryRulesToStorage();
+            renderAccessoryRulesEditor();
+
+            if (activeLookupItem) {
+                initializeRecommendedAccessoriesForItem(activeLookupItem.desc);
+                renderSimpleAccessoriesList();
+                updateBubbleVisualStates();
+                recalculateTotals();
+            }
+        }
+
+        function removeSkuFromAccessoryRule(ruleIdx, skuIdx) {
+            let rule = accessoryKeywordRules[ruleIdx];
+            if (!rule) return;
+            rule.skus.splice(skuIdx, 1);
+            saveAccessoryRulesToStorage();
+            renderAccessoryRulesEditor();
+
+            if (activeLookupItem) {
+                initializeRecommendedAccessoriesForItem(activeLookupItem.desc);
+                renderSimpleAccessoriesList();
+                updateBubbleVisualStates();
+                recalculateTotals();
+            }
+        }
+
+        function resetAccessoryRulesToDefault() {
+            accessoryKeywordRules = JSON.parse(JSON.stringify(defaultAccessoryKeywordRules));
+            try {
+                localStorage.removeItem('skuScannerAccessoryRules');
+            } catch (e) {}
+            const statusEl = document.getElementById('acc-rules-status-text');
+            if (statusEl) statusEl.innerText = "Reset to built-in accessory recommendations.";
+            renderAccessoryRulesEditor();
+
+            if (activeLookupItem) {
+                initializeRecommendedAccessoriesForItem(activeLookupItem.desc);
+                renderSimpleAccessoriesList();
+                updateBubbleVisualStates();
+                recalculateTotals();
+            }
+            alertBox("Accessory recommendations reset to factory defaults.", "Defaults Restored");
+        }
+
+        // PDF Footer Promo Text Cloud Fetch & Local Storage Overrides
+        async function fetchCloudPromoText() {
+            const statusEl = document.getElementById('promo-text-status');
+            const textarea = document.getElementById('pdf-promo-textarea');
+
+            try {
+                const resp = await fetch(cloudPromoJsonUrl, { cache: "no-store" });
+                if (resp.ok) {
+                    const data = await resp.json();
+                    if (data && typeof data.promoText === 'string' && data.promoText.trim() !== "") {
+                        cloudDefaultPromoText = data.promoText.trim();
+                    }
+                }
+            } catch (err) {
+                console.warn("Could not fetch cloud QUOTE_PROMO.json, using fallback default:", err);
+            }
+
+            let savedCustomPromo = null;
+            try {
+                savedCustomPromo = localStorage.getItem('skuScannerCustomPromoText');
+            } catch (e) {}
+
+            if (savedCustomPromo !== null && savedCustomPromo.trim() !== "") {
+                activePromoText = savedCustomPromo;
+                if (statusEl) statusEl.innerText = "Using your custom saved promo text override.";
+            } else {
+                activePromoText = cloudDefaultPromoText;
+                if (statusEl) statusEl.innerText = "Using default promo text from cloud repository.";
+            }
+
+            if (textarea) textarea.value = activePromoText;
+        }
+
+        function togglePromoEditor() {
+            const panel = document.getElementById('promo-editor-panel');
+            const chevron = document.getElementById('promo-editor-chevron');
+            const label = document.getElementById('promo-editor-toggle-label');
+            const isHidden = panel.classList.contains('hidden');
+
+            if (isHidden) {
+                const textarea = document.getElementById('pdf-promo-textarea');
+                if (textarea) textarea.value = activePromoText;
+                panel.classList.remove('hidden');
+                chevron.classList.add('rotate-180');
+                label.innerText = "Close Editor";
+            } else {
+                panel.classList.add('hidden');
+                chevron.classList.remove('rotate-180');
+                label.innerText = "Open Editor";
+            }
+        }
+
+        function saveCustomPromoText() {
+            const textarea = document.getElementById('pdf-promo-textarea');
+            if (!textarea) return;
+            const newText = textarea.value.trim();
+            activePromoText = newText || cloudDefaultPromoText;
+
+            try {
+                localStorage.setItem('skuScannerCustomPromoText', activePromoText);
+            } catch (e) {}
+
+            const statusEl = document.getElementById('promo-text-status');
+            if (statusEl) statusEl.innerText = "Custom promo text saved to this device.";
+            alertBox("Custom PDF quote footer text saved!", "Promo Text Saved");
+        }
+
+        function resetPromoTextToCloudDefault() {
+            try {
+                localStorage.removeItem('skuScannerCustomPromoText');
+            } catch (e) {}
+            activePromoText = cloudDefaultPromoText;
+            const textarea = document.getElementById('pdf-promo-textarea');
+            if (textarea) textarea.value = activePromoText;
+            const statusEl = document.getElementById('promo-text-status');
+            if (statusEl) statusEl.innerText = "Restored default promo text from cloud repository.";
+            alertBox("PDF quote footer text reset to cloud default.", "Reset Complete");
+        }
 
         // 7-Digit SKU Normalization Helper
         function normalizeSku(val) {
@@ -665,7 +1246,10 @@
         }
 
         window.onload = function() {
+            loadSavedAccessoryRules();
             fetchGitHubPrices();
+            fetchCloudPromoText();
+            detectLocationDefaults(false);
         };
 
         function switchTab(tabId) {
@@ -721,6 +1305,7 @@
             let parsed = parseFloat(val);
             if (!isNaN(parsed) && parsed >= 0) {
                 currentTaxRate = parsed;
+                saveUserSettingsOverride();
                 recalculateTotals();
             }
         }
@@ -731,6 +1316,17 @@
                 applyVaTax = false;
                 document.getElementById('chk-va-tax').checked = false;
             }
+            saveUserSettingsOverride();
+            recalculateTotals();
+        }
+
+        function updateVaTaxSetting(isChecked) {
+            applyVaTax = isChecked;
+            if (isChecked && exemptSoundcareTax) {
+                exemptSoundcareTax = false;
+                document.getElementById('chk-tax-coverage').checked = false;
+            }
+            saveUserSettingsOverride();
             recalculateTotals();
         }
 
@@ -818,6 +1414,10 @@
             document.getElementById('db-status-text').innerText = `${totalSkus} price SKUs loaded from cloud & memory.`;
             document.getElementById('scanner-db-status').className = "bg-emerald-50 border border-emerald-200 rounded-xl p-4 text-xs text-emerald-800 flex items-center justify-between";
             document.getElementById('scanner-db-status').querySelector('i').className = "fa-solid fa-circle-check text-emerald-600 text-sm";
+
+            if (!document.getElementById('accessory-editor-panel').classList.contains('hidden')) {
+                renderAccessoryRulesEditor();
+            }
         }
 
         // Cycle Count Spreadsheet & Optimization Logic
@@ -886,37 +1486,20 @@
                     }
                 }
 
-                let cleanedRow = {
+                rawCycleParsedRows.push({
                     sku: skuVal,
                     desc: descVal,
                     expectedQty: qtyVal,
                     foundQty: 0,
                     group: groupVal
-                };
-
-                rawCycleParsedRows.push(cleanedRow);
+                });
             });
 
-            document.getElementById('cycle-category-modal').classList.remove('hidden');
-        }
-
-        function confirmCategorySelection(category) {
-            activeCycleCategoryFilter = category;
-            document.getElementById('cycle-category-modal').classList.add('hidden');
-
-            cycleInventoryData = rawCycleParsedRows.filter(item => {
-                if (category === 'ALL') return true;
-                return item.group.toLowerCase() === category.toLowerCase();
-            });
-
+            cycleInventoryData = [...rawCycleParsedRows];
             rawCycleParsedRows = [];
-
-            let catLabel = category === 'ALL' ? 'All Categories' : category;
-            document.getElementById('cycle-active-category-badge').innerText = catLabel;
-            document.getElementById('cycle-loaded-file-info').innerHTML = `<span class="font-semibold text-slate-800"><i class="fa-solid fa-file-excel brand-red-text mr-1.5"></i>Loaded (${cycleInventoryData.length} items, Category: ${catLabel})</span>`;
-            
+            document.getElementById('cycle-loaded-file-info').innerHTML = `<span class="font-semibold text-slate-800"><i class="fa-solid fa-file-excel brand-red-text mr-1.5"></i>Loaded ${escapeHtml(filename)} (${cycleInventoryData.length} items)</span>`;
             renderCycleTable();
-            alertBox(`Successfully loaded ${cycleInventoryData.length} cycle count items for category: ${catLabel}!`, "Cycle Inventory Ready");
+            alertBox(`Successfully loaded ${cycleInventoryData.length} cycle count items!`, "Cycle Inventory Ready");
         }
 
         function renderCycleTable() {
@@ -1063,7 +1646,7 @@
             let itemIndex = cycleInventoryData.findIndex(i => i.sku === pendingCycleSku);
             if (itemIndex !== -1) {
                 let item = cycleInventoryData[itemIndex];
-                item.foundQty += qtyInput; // Accumulate successive counts
+                item.foundQty += qtyInput;
 
                 if (item.expectedQty > 0 && item.foundQty >= item.expectedQty) {
                     cycleInventoryData.splice(itemIndex, 1);
@@ -1116,13 +1699,46 @@
             const rawVal = input.value.trim();
             if (!rawVal) {
                 alertBox("Please enter a numeric SKU to search.", "Input Required", true);
+                input.focus();
                 return;
             }
             let sku = normalizeSku(rawVal);
-            performLookup(sku);
+            input.value = "";
+            performLookup(sku, true);
+            input.focus();
         }
 
-        function performLookup(sku) {
+        function initializeRecommendedAccessoriesForItem(desc) {
+            activeItemAccessories = [];
+            if (!desc) return;
+            let descLower = desc.toLowerCase();
+            let matchedSkus = [];
+
+            for (let rule of accessoryKeywordRules) {
+                let matchFound = rule.keywords.some(kw => descLower.includes(kw.toLowerCase()));
+                if (matchFound) {
+                    matchedSkus = rule.skus;
+                    break;
+                }
+            }
+
+            matchedSkus.forEach(accSku => {
+                let normalizedAccSku = normalizeSku(accSku);
+                let accItem = productDatabase[normalizedAccSku];
+                let accName = accItem ? accItem.desc : `Accessory SKU ${normalizedAccSku}`;
+                let accPrice = accItem ? parsePriceToNumber(accItem.sell !== "N/A" && accItem.sell !== "" ? accItem.sell : accItem.edlp) : 0.00;
+
+                activeItemAccessories.push({
+                    sku: normalizedAccSku,
+                    name: accName,
+                    price: accPrice,
+                    checked: true,
+                    isCustom: false
+                });
+            });
+        }
+
+        function performLookup(sku, resetAddons = true) {
             const cleanSku = normalizeSku(sku);
             
             if (Object.keys(productDatabase).length === 0) {
@@ -1135,6 +1751,8 @@
             const card = document.getElementById('result-card');
             const pricesGrid = document.getElementById('res-prices-grid');
             const customerOptions = document.getElementById('res-customer-options');
+            const hubDiscountBox = document.getElementById('hub-discount-box');
+            const spokesSvg = document.getElementById('hub-spokes-svg');
             
             card.classList.remove('hidden');
             document.getElementById('res-sku-val').innerText = cleanSku;
@@ -1150,14 +1768,17 @@
                 activeLookupItem = { sku: cleanSku, ...item };
                 document.getElementById('res-sku-label').innerText = `SKU MATCH FOUND`;
                 document.getElementById('res-desc').innerText = item.desc;
-                card.className = "bg-white border-2 border-rose-200 rounded-2xl p-4 sm:p-6 shadow-lg transition-all transform animate-fade-in";
+
+                if (resetAddons) {
+                    if (item.sell !== "N/A" && item.sell !== "") {
+                        selectedPriceType = 'sell';
+                    } else if (item.edlp !== "N/A" && item.edlp !== "") {
+                        selectedPriceType = 'edlp';
+                    }
+                    initializeRecommendedAccessoriesForItem(item.desc);
+                }
 
                 let hasPrices = false;
-                if (item.sell !== "N/A" && item.sell !== "") {
-                    selectedPriceType = 'sell';
-                } else if (item.edlp !== "N/A" && item.edlp !== "") {
-                    selectedPriceType = 'edlp';
-                }
 
                 if (item.sell !== "N/A" && item.sell !== "") {
                     hasPrices = true;
@@ -1167,13 +1788,13 @@
                     let isSelected = selectedPriceType === 'sell';
 
                     pricesGrid.innerHTML += `
-                        <div onclick="selectPriceType('sell')" class="cursor-pointer rounded-xl p-3.5 border transition-all ${isSelected ? 'bg-rose-100/80 border-rose-400 shadow-sm ring-2 ring-rose-900/30' : 'bg-rose-50 border-rose-100 hover:bg-rose-100/50'}">
+                        <div onclick="selectPriceType('sell')" class="cursor-pointer rounded-2xl p-3 border transition-all text-left ${isSelected ? 'bg-rose-50 border-rose-900 shadow-xs ring-2 ring-rose-900/20' : 'bg-slate-50 border-slate-200 hover:bg-rose-50/40'}">
                             <div class="flex justify-between items-center">
-                                <span class="text-xs font-semibold brand-red-text uppercase">Sell Price</span>
-                                <i class="fa-solid ${isSelected ? 'fa-circle-check brand-red-text' : 'fa-circle text-rose-300'} text-sm"></i>
+                                <span class="text-[11px] font-bold brand-red-text uppercase">Sell Price</span>
+                                <i class="fa-solid ${isSelected ? 'fa-circle-check brand-red-text' : 'fa-circle text-slate-300'} text-sm"></i>
                             </div>
-                            <div class="text-2xl font-extrabold brand-red-text mt-1">${formatPrice(item.sell)}</div>
-                            <div class="text-xs text-slate-500 mt-1">+ Tax (${currentTaxRate}%): <span class="font-semibold text-slate-700">$${totalWithTax.toFixed(2)}</span></div>
+                            <div class="text-xl sm:text-2xl font-extrabold brand-red-text mt-0.5">${formatPrice(item.sell)}</div>
+                            <div class="text-[11px] text-slate-500 mt-0.5">+ Tax (${currentTaxRate}%): <span class="font-semibold text-slate-700">$${totalWithTax.toFixed(2)}</span></div>
                         </div>
                     `;
                 }
@@ -1186,13 +1807,13 @@
                     let isSelected = selectedPriceType === 'edlp';
 
                     pricesGrid.innerHTML += `
-                        <div onclick="selectPriceType('edlp')" class="cursor-pointer rounded-xl p-3.5 border transition-all ${isSelected ? 'bg-blue-100/80 border-blue-400 shadow-sm ring-2 ring-blue-500/30' : 'bg-blue-50 border-blue-100 hover:bg-blue-100/50'}">
+                        <div onclick="selectPriceType('edlp')" class="cursor-pointer rounded-2xl p-3 border transition-all text-left ${isSelected ? 'bg-blue-50 border-blue-600 shadow-xs ring-2 ring-blue-500/20' : 'bg-slate-50 border-slate-200 hover:bg-blue-50/40'}">
                             <div class="flex justify-between items-center">
-                                <span class="text-xs font-semibold text-blue-700 uppercase">StorEDLP Price</span>
-                                <i class="fa-solid ${isSelected ? 'fa-circle-check text-blue-600' : 'fa-circle text-blue-300'} text-sm"></i>
+                                <span class="text-[11px] font-bold text-blue-700 uppercase">StorEDLP Price</span>
+                                <i class="fa-solid ${isSelected ? 'fa-circle-check text-blue-600' : 'fa-circle text-slate-300'} text-sm"></i>
                             </div>
-                            <div class="text-2xl font-extrabold text-blue-700 mt-1">${formatPrice(item.edlp)}</div>
-                            <div class="text-xs text-slate-500 mt-1">+ Tax (${currentTaxRate}%): <span class="font-semibold text-slate-700">$${totalWithTax.toFixed(2)}</span></div>
+                            <div class="text-xl sm:text-2xl font-extrabold text-blue-700 mt-0.5">${formatPrice(item.edlp)}</div>
+                            <div class="text-[11px] text-slate-500 mt-0.5">+ Tax (${currentTaxRate}%): <span class="font-semibold text-slate-700">$${totalWithTax.toFixed(2)}</span></div>
                         </div>
                     `;
                 }
@@ -1200,34 +1821,236 @@
                 if (!hasPrices) {
                     pricesGrid.innerHTML = `<div class="col-span-2 text-sm text-slate-500 italic text-center py-2">No pricing data available for this SKU.</div>`;
                     customerOptions.classList.add('hidden');
+                    hubDiscountBox.classList.add('hidden');
+                    spokesSvg.classList.add('hidden');
                 } else {
                     customerOptions.classList.remove('hidden');
-                    document.getElementById('chk-discount').checked = false;
-                    document.getElementById('discount-slider-container').classList.add('hidden');
-                    document.getElementById('chk-soundcare').checked = false;
-                    document.getElementById('soundcare-term-container').classList.add('hidden');
-                    document.getElementById('chk-financing').checked = false;
-                    document.getElementById('financing-term-container').classList.add('hidden');
-                    
-                    currentDiscountPercent = 10;
-                    document.getElementById('discount-range').value = 10;
-                    document.getElementById('discount-val-label').innerText = '10%';
-                    currentSoundcareTerm = 2;
-                    currentFinancingMonths = 6;
+                    hubDiscountBox.classList.remove('hidden');
+                    spokesSvg.classList.remove('hidden');
+
+                    if (resetAddons) {
+                        // Reset all spoke bubbles to greyed-out inactive state on fresh SKU scan
+                        document.getElementById('chk-discount').checked = false;
+                        document.getElementById('discount-slider-container').classList.add('hidden');
+                        
+                        document.getElementById('chk-soundcare').checked = false;
+                        document.getElementById('chk-accessories').checked = false;
+                        document.getElementById('chk-lessons').checked = false;
+                        document.getElementById('chk-financing').checked = false;
+                        document.getElementById('financing-term-container').classList.add('hidden');
+                        
+                        currentDiscountPercent = 10;
+                        document.getElementById('discount-range').value = 10;
+                        document.getElementById('discount-val-label').innerText = '10%';
+                        currentSoundcareTerm = 2;
+                        currentFinancingMonths = 6;
+                    }
+
+                    renderSimpleAccessoriesList();
+                    updateBubbleVisualStates();
                     updateTermButtonUI();
                     recalculateTotals();
                 }
 
-                pricesGrid.className = `grid grid-cols-1 ${pricesGrid.children.length > 1 ? 'sm:grid-cols-2' : ''} gap-4 mt-4 pt-4 border-t border-slate-100`;
+                pricesGrid.className = `grid grid-cols-1 ${pricesGrid.children.length > 1 ? 'sm:grid-cols-2' : ''} gap-3 mt-4 pt-4 border-t border-slate-100`;
 
             } else {
                 activeLookupItem = null;
                 document.getElementById('res-sku-label').innerText = `SKU NOT FOUND`;
                 document.getElementById('res-desc').innerText = "No description available in cloud/database";
-                card.className = "bg-white border-2 border-rose-200 rounded-2xl p-4 sm:p-6 shadow-lg transition-all transform animate-fade-in";
                 pricesGrid.innerHTML = `<div class="col-span-2 text-sm text-rose-600 font-semibold text-center py-2">SKU <code>${escapeHtml(cleanSku)}</code> was not found in the loaded spreadsheets.</div>`;
                 customerOptions.classList.add('hidden');
+                hubDiscountBox.classList.add('hidden');
+                spokesSvg.classList.add('hidden');
             }
+        }
+
+        // Hub & Spoke Bubble Toggling & Visual State Management
+        function handleBubbleCardClick(event, type) {
+            if (type === 'soundcare') {
+                const chk = document.getElementById('chk-soundcare');
+                chk.checked = !chk.checked;
+                toggleSoundcareWidget();
+            } else if (type === 'accessories') {
+                const chk = document.getElementById('chk-accessories');
+                chk.checked = !chk.checked;
+                toggleAccessoriesWidget();
+            } else if (type === 'lessons') {
+                const chk = document.getElementById('chk-lessons');
+                chk.checked = !chk.checked;
+                toggleLessonsWidget();
+            }
+        }
+
+        function updateBubbleVisualStates() {
+            const scActive = document.getElementById('chk-soundcare').checked;
+            const accActive = document.getElementById('chk-accessories').checked;
+            const lesActive = document.getElementById('chk-lessons').checked;
+
+            // 1. SoundCare Bubble & Spoke
+            const scBubble = document.getElementById('bubble-soundcare');
+            const scIcon = document.getElementById('icon-soundcare');
+            const scSpoke = document.getElementById('spoke-line-soundcare');
+            if (scActive) {
+                scBubble.className = "spoke-bubble spoke-bubble-active cursor-pointer bg-white border-2 border-rose-900 rounded-[2rem] p-4 sm:p-5 shadow-lg shadow-rose-900/10 flex flex-col justify-between select-none ring-2 ring-rose-900/15";
+                scIcon.className = "w-9 h-9 rounded-full brand-red text-white flex items-center justify-center text-sm shrink-0 transition-colors";
+                document.getElementById('soundcare-inactive-hint').classList.add('hidden');
+                document.getElementById('soundcare-term-container').classList.remove('hidden');
+                document.getElementById('soundcare-badge').className = "text-[11px] font-bold brand-red-text bg-rose-100 px-2.5 py-0.5 rounded-full";
+                document.getElementById('soundcare-badge').innerText = `Active (${currentSoundcareTerm === 'ima' ? 'IMA' : currentSoundcareTerm + '-Yr'})`;
+                if (scSpoke) { scSpoke.setAttribute('stroke', '#8B2500'); scSpoke.removeAttribute('stroke-dasharray'); }
+            } else {
+                scBubble.className = "spoke-bubble spoke-bubble-inactive cursor-pointer bg-white border-2 border-slate-300 rounded-[2rem] p-4 sm:p-5 shadow-sm flex flex-col justify-between select-none";
+                scIcon.className = "w-9 h-9 rounded-full bg-slate-200 text-slate-600 flex items-center justify-center text-sm shrink-0 transition-colors";
+                document.getElementById('soundcare-inactive-hint').classList.remove('hidden');
+                document.getElementById('soundcare-term-container').classList.add('hidden');
+                document.getElementById('soundcare-badge').className = "text-[11px] font-bold text-slate-500 bg-slate-100 px-2.5 py-0.5 rounded-full";
+                document.getElementById('soundcare-badge').innerText = "Tap to Activate";
+                if (scSpoke) { scSpoke.setAttribute('stroke', '#cbd5e1'); scSpoke.setAttribute('stroke-dasharray', '6,6'); }
+            }
+
+            // 2. Accessories Bubble & Spoke
+            const accBubble = document.getElementById('bubble-accessories');
+            const accIcon = document.getElementById('icon-accessories');
+            const accSpoke = document.getElementById('spoke-line-accessories');
+            const previewCountEl = document.getElementById('accessories-preview-count');
+            if (previewCountEl) {
+                previewCountEl.innerText = activeItemAccessories.length > 0 
+                    ? `${activeItemAccessories.length} recommended item${activeItemAccessories.length === 1 ? '' : 's'} ready`
+                    : "Add accessories by SKU";
+            }
+
+            if (accActive) {
+                accBubble.className = "spoke-bubble spoke-bubble-active cursor-pointer bg-white border-2 border-rose-900 rounded-[2rem] p-4 sm:p-5 shadow-lg shadow-rose-900/10 flex flex-col justify-between select-none ring-2 ring-rose-900/15";
+                accIcon.className = "w-9 h-9 rounded-full brand-red text-white flex items-center justify-center text-sm shrink-0 transition-colors";
+                document.getElementById('accessories-inactive-hint').classList.add('hidden');
+                document.getElementById('simple-accessories-container').classList.remove('hidden');
+                let selectedCount = activeItemAccessories.filter(a => a.checked).length;
+                document.getElementById('accessories-badge').className = "text-[11px] font-bold brand-red-text bg-rose-100 px-2.5 py-0.5 rounded-full";
+                document.getElementById('accessories-badge').innerText = `Active (${selectedCount} Selected)`;
+                if (accSpoke) { accSpoke.setAttribute('stroke', '#8B2500'); accSpoke.removeAttribute('stroke-dasharray'); }
+            } else {
+                accBubble.className = "spoke-bubble spoke-bubble-inactive cursor-pointer bg-white border-2 border-slate-300 rounded-[2rem] p-4 sm:p-5 shadow-sm flex flex-col justify-between select-none";
+                accIcon.className = "w-9 h-9 rounded-full bg-slate-200 text-slate-600 flex items-center justify-center text-sm shrink-0 transition-colors";
+                document.getElementById('accessories-inactive-hint').classList.remove('hidden');
+                document.getElementById('simple-accessories-container').classList.add('hidden');
+                document.getElementById('accessories-badge').className = "text-[11px] font-bold text-slate-500 bg-slate-100 px-2.5 py-0.5 rounded-full";
+                document.getElementById('accessories-badge').innerText = "Tap to Activate";
+                if (accSpoke) { accSpoke.setAttribute('stroke', '#cbd5e1'); accSpoke.setAttribute('stroke-dasharray', '6,6'); }
+            }
+
+            // 3. Lessons Bubble & Spoke
+            const lesBubble = document.getElementById('bubble-lessons');
+            const lesIcon = document.getElementById('icon-lessons');
+            const lesSpoke = document.getElementById('spoke-line-lessons');
+            if (lesActive) {
+                lesBubble.className = "spoke-bubble spoke-bubble-active cursor-pointer bg-white border-2 border-rose-900 rounded-[2rem] p-4 sm:p-5 shadow-lg shadow-rose-900/10 flex flex-col justify-between select-none ring-2 ring-rose-900/15";
+                lesIcon.className = "w-9 h-9 rounded-full brand-red text-white flex items-center justify-center text-sm shrink-0 transition-colors";
+                document.getElementById('lessons-inactive-hint').classList.add('hidden');
+                document.getElementById('lessons-active-details').classList.remove('hidden');
+                document.getElementById('lessons-badge').className = "text-[11px] font-bold brand-red-text bg-rose-100 px-2.5 py-0.5 rounded-full";
+                document.getElementById('lessons-badge').innerText = "Active (1st Mo)";
+                document.getElementById('lessons-bubble-price').className = "text-xs font-extrabold brand-red-text";
+                document.getElementById('lessons-bubble-price').innerText = "+$99.00";
+                if (lesSpoke) { lesSpoke.setAttribute('stroke', '#8B2500'); lesSpoke.removeAttribute('stroke-dasharray'); }
+            } else {
+                lesBubble.className = "spoke-bubble spoke-bubble-inactive cursor-pointer bg-white border-2 border-slate-300 rounded-[2rem] p-4 sm:p-5 shadow-sm flex flex-col justify-between select-none";
+                lesIcon.className = "w-9 h-9 rounded-full bg-slate-200 text-slate-600 flex items-center justify-center text-sm shrink-0 transition-colors";
+                document.getElementById('lessons-inactive-hint').classList.remove('hidden');
+                document.getElementById('lessons-active-details').classList.add('hidden');
+                document.getElementById('lessons-badge').className = "text-[11px] font-bold text-slate-500 bg-slate-100 px-2.5 py-0.5 rounded-full";
+                document.getElementById('lessons-badge').innerText = "Tap to Activate";
+                document.getElementById('lessons-bubble-price').className = "text-xs font-extrabold text-slate-400";
+                document.getElementById('lessons-bubble-price').innerText = "+$99.00";
+                if (lesSpoke) { lesSpoke.setAttribute('stroke', '#cbd5e1'); lesSpoke.setAttribute('stroke-dasharray', '6,6'); }
+            }
+        }
+
+        function toggleAccessoriesWidget() {
+            updateBubbleVisualStates();
+            recalculateTotals();
+        }
+
+        function toggleLessonsWidget() {
+            updateBubbleVisualStates();
+            recalculateTotals();
+        }
+
+        function renderSimpleAccessoriesList() {
+            const container = document.getElementById('simple-accessories-list');
+            if (!container) return;
+            container.innerHTML = "";
+
+            if (activeItemAccessories.length === 0) {
+                container.innerHTML = `<div class="text-[11px] text-slate-400 italic text-center py-2">No default matches. Add SKU below.</div>`;
+                return;
+            }
+
+            activeItemAccessories.forEach((acc, idx) => {
+                container.innerHTML += `
+                    <label class="flex items-center justify-between bg-slate-50 border border-slate-200 rounded-xl p-2 cursor-pointer hover:border-rose-400 transition-all gap-1.5">
+                        <div class="flex items-center space-x-2 min-w-0">
+                            <input type="checkbox" ${acc.checked ? 'checked' : ''} onchange="toggleSingleAccessoryItem(${idx}, this.checked)" class="w-3.5 h-3.5 text-rose-900 rounded border-slate-300 focus:ring-rose-900 shrink-0">
+                            <div class="truncate">
+                                <span class="font-semibold text-slate-800 text-[11px] block truncate">${escapeHtml(acc.name)}</span>
+                                <span class="text-[9px] font-mono text-slate-400">${acc.sku}</span>
+                            </div>
+                        </div>
+                        <div class="flex items-center space-x-1.5 shrink-0">
+                            <span class="font-bold brand-red-text text-[11px]">$${acc.price.toFixed(2)}</span>
+                            ${acc.isCustom ? `<button type="button" onclick="event.preventDefault(); removeSharedAccessory(${idx})" class="text-slate-400 hover:text-rose-900 font-bold text-xs px-1">&times;</button>` : ''}
+                        </div>
+                    </label>
+                `;
+            });
+        }
+
+        function toggleSingleAccessoryItem(idx, isChecked) {
+            if (activeItemAccessories[idx]) {
+                activeItemAccessories[idx].checked = isChecked;
+                updateBubbleVisualStates();
+                recalculateTotals();
+            }
+        }
+
+        function addSimpleCustomAccessory() {
+            const input = document.getElementById('simple-custom-acc-input');
+            const rawSku = input.value.trim();
+            input.value = "";
+            if (!rawSku) return;
+            let sku = normalizeSku(rawSku);
+
+            let dbItem = productDatabase[sku];
+            if (!dbItem) {
+                alertBox(`SKU ${sku} not found in cloud/loaded price files.`, "SKU Not Found", true);
+                return;
+            }
+
+            if (activeItemAccessories.some(a => a.sku === sku)) {
+                alertBox(`Accessory SKU ${sku} is already in the list.`, "Already Added", true);
+                return;
+            }
+
+            let price = parsePriceToNumber(dbItem.sell !== "N/A" && dbItem.sell !== "" ? dbItem.sell : dbItem.edlp);
+            activeItemAccessories.push({
+                sku: sku,
+                name: dbItem.desc,
+                price: price,
+                checked: true,
+                isCustom: true
+            });
+
+            renderSimpleAccessoriesList();
+            updateBubbleVisualStates();
+            recalculateTotals();
+        }
+
+        function removeSharedAccessory(idx) {
+            activeItemAccessories.splice(idx, 1);
+            renderSimpleAccessoriesList();
+            renderQuoteModalAccessories();
+            updateBubbleVisualStates();
+            recalculateTotals();
         }
 
         function togglePrintlistSku(isChecked) {
@@ -1272,7 +2095,7 @@
             if (type === 'edlp' && (activeLookupItem.edlp === "N/A" || activeLookupItem.edlp === "")) return;
             
             selectedPriceType = type;
-            performLookup(activeLookupItem.sku);
+            performLookup(activeLookupItem.sku, false);
         }
 
         function parsePriceToNumber(val) {
@@ -1341,9 +2164,11 @@
         function onBarcodeDetected(result) {
             if (result && result.codeResult && result.codeResult.code) {
                 let code = normalizeSku(result.codeResult.code);
-                document.getElementById('manual-sku-input').value = code;
+                const input = document.getElementById('manual-sku-input');
+                input.value = "";
                 stopCamera();
-                performLookup(code);
+                performLookup(code, true);
+                input.focus();
             }
         }
 
@@ -1366,26 +2191,14 @@
         }
 
         function toggleSoundcareWidget() {
-            const useSoundcare = document.getElementById('chk-soundcare').checked;
-            const container = document.getElementById('soundcare-term-container');
-            if (useSoundcare) {
-                container.classList.remove('hidden');
-                document.getElementById('soundcare-badge').className = "text-xs font-bold brand-red-text bg-rose-100 px-2.5 py-1 rounded-lg";
-                document.getElementById('soundcare-badge').innerText = `Active (${currentSoundcareTerm === 'ima' ? 'IMA' : currentSoundcareTerm + '-Yr'})`;
-            } else {
-                container.classList.add('hidden');
-                document.getElementById('soundcare-badge').className = "text-xs font-bold text-slate-500 bg-slate-200 px-2.5 py-1 rounded-lg";
-                document.getElementById('soundcare-badge').innerText = `Optional`;
-            }
+            updateBubbleVisualStates();
             recalculateTotals();
         }
 
         function setSoundcareTerm(term) {
             currentSoundcareTerm = term;
             updateTermButtonUI();
-            if (document.getElementById('chk-soundcare').checked) {
-                document.getElementById('soundcare-badge').innerText = `Active (${term === 'ima' ? 'IMA' : term + '-Yr'})`;
-            }
+            updateBubbleVisualStates();
             recalculateTotals();
         }
 
@@ -1394,9 +2207,9 @@
                 let btn = document.getElementById(`btn-term-${t}`);
                 if (!btn) return;
                 if (currentSoundcareTerm === t || currentSoundcareTerm === parseInt(t, 10)) {
-                    btn.className = "py-2 px-3 text-xs font-semibold rounded-lg border border-rose-900 bg-rose-100 brand-red-text shadow-xs";
+                    btn.className = "py-1.5 px-2 text-[11px] font-bold rounded-xl border border-rose-900 bg-rose-100 brand-red-text shadow-2xs";
                 } else {
-                    btn.className = "py-2 px-3 text-xs font-semibold rounded-lg border border-slate-200 bg-white text-slate-700 hover:bg-slate-100";
+                    btn.className = "py-1.5 px-2 text-[11px] font-bold rounded-xl border border-slate-200 bg-white text-slate-700 hover:bg-slate-100";
                 }
             });
         }
@@ -1579,16 +2392,25 @@
 
             updateTermButtonUI();
 
+            // Center Hub Discount
             const useDiscount = document.getElementById('chk-discount').checked;
             if (useDiscount) {
                 basePrice = basePrice * (1 - (currentDiscountPercent / 100));
             }
 
+            // Outer Spoke 1: SoundCare
             const useSoundcare = document.getElementById('chk-soundcare').checked;
+            let previewCost = getSoundcareCost(initialBasePrice, currentSoundcareTerm);
+            let scPriceBadge = document.getElementById('soundcare-bubble-price');
+            if (scPriceBadge) {
+                scPriceBadge.innerText = `+$${previewCost.toFixed(2)}`;
+                scPriceBadge.className = useSoundcare ? "text-xs font-extrabold brand-red-text" : "text-xs font-extrabold text-slate-400";
+            }
+
             let coverageCost = 0;
             let coverageTax = 0;
             if (useSoundcare) {
-                coverageCost = getSoundcareCost(initialBasePrice, currentSoundcareTerm);
+                coverageCost = previewCost;
                 if (applyVaTax && coverageCost > 0) {
                     coverageTax = (coverageCost * 0.5) * (currentTaxRate / 100);
                 } else if (!exemptSoundcareTax && coverageCost > 0) {
@@ -1599,35 +2421,55 @@
                 if (costPreviewEl) {
                     if (coverageCost > 0) {
                         let taxNote = "";
-                        if (applyVaTax) taxNote = ` (VA 50% tax surcharge)`;
-                        else if (!exemptSoundcareTax) taxNote = ` (inc. tax)`;
+                        if (applyVaTax) taxNote = ` (VA 50% tax)`;
+                        else if (!exemptSoundcareTax) taxNote = ` (+ tax)`;
                         else taxNote = ` (tax exempt)`;
-                        costPreviewEl.innerText = `${currentSoundcareTerm === 'ima' ? '2-Year IMA' : currentSoundcareTerm + '-Year Plan'} Cost: $${coverageCost.toFixed(2)}${taxNote}`;
+                        costPreviewEl.innerText = `${currentSoundcareTerm === 'ima' ? '2-Yr IMA' : currentSoundcareTerm + '-Yr Plan'}: $${coverageCost.toFixed(2)}${taxNote}`;
                     } else {
-                        costPreviewEl.innerText = `Item does not qualify for ${currentSoundcareTerm === 'ima' ? 'IMA' : currentSoundcareTerm + '-Year'} coverage at this price point ($0.00).`;
+                        costPreviewEl.innerText = `Ineligible at this price ($0.00)`;
                     }
                 }
             }
 
-            let taxableSubtotal = basePrice + (useSoundcare && !exemptSoundcareTax && !applyVaTax ? coverageCost : 0);
+            // Outer Spoke 2: Accessories
+            const useAccessories = document.getElementById('chk-accessories').checked;
+            let checkedAccSubtotal = activeItemAccessories
+                .filter(a => a.checked)
+                .reduce((sum, a) => sum + a.price, 0);
+
+            let accPriceBadge = document.getElementById('accessories-bubble-price');
+            if (accPriceBadge) {
+                accPriceBadge.innerText = `+$${checkedAccSubtotal.toFixed(2)}`;
+                accPriceBadge.className = useAccessories ? "text-xs font-extrabold brand-red-text" : "text-xs font-extrabold text-slate-400";
+            }
+            let activeAccessoriesCost = useAccessories ? checkedAccSubtotal : 0;
+
+            // Outer Spoke 3: Lessons ($99 First Month Promo - Tax-Exempt)
+            const useLessons = document.getElementById('chk-lessons').checked;
+            let lessonsCost = useLessons ? LESSONS_PROMO_PRICE : 0;
+
+            // Tax & Grand Total Calculation
+            let taxableSubtotal = basePrice + activeAccessoriesCost + (useSoundcare && !exemptSoundcareTax && !applyVaTax ? coverageCost : 0);
             let taxAmount = taxableSubtotal * (currentTaxRate / 100);
 
             let totalTax = taxAmount + (useSoundcare && applyVaTax ? coverageTax : 0);
-            let finalTotal = basePrice + totalTax + coverageCost + (useSoundcare && exemptSoundcareTax ? coverageTax : 0);
+            let finalTotal = basePrice + activeAccessoriesCost + coverageCost + lessonsCost + totalTax;
 
             updateFinancingUI(finalTotal);
 
-            let discountText = useDiscount ? ` + ${currentDiscountPercent}% Discount` : '';
-            let coverageTaxText = '';
-            if (useSoundcare && coverageCost > 0) {
-                if (applyVaTax) coverageTaxText = ' + VA 50% Coverage Tax';
-                else if (!exemptSoundcareTax) coverageTaxText = ' + Coverage Tax';
-            }
-            document.getElementById('breakdown-tax-label').innerText = `${useDiscount ? 'Discounted base + ' : ''}Includes ${currentTaxRate}% Tax${discountText}${coverageTaxText}`;
+            // Build dynamic breakdown summary string
+            let activeParts = [];
+            if (useDiscount) activeParts.push(`${currentDiscountPercent}% Off Item`);
+            if (useSoundcare && coverageCost > 0) activeParts.push(`SoundCare`);
+            if (useAccessories && activeAccessoriesCost > 0) activeParts.push(`Accessories`);
+            if (useLessons) activeParts.push(`$99 Lessons`);
+
+            let summarySuffix = activeParts.length > 0 ? ` • Active: ${activeParts.join(' + ')}` : '';
+            document.getElementById('breakdown-tax-label').innerText = `Includes ${currentTaxRate}% Tax${summarySuffix}`;
             document.getElementById('res-final-total').innerText = `$${finalTotal.toFixed(2)}`;
         }
 
-        // Quote Modal & PDF Generation Logic
+        // Complex Quote Modal & PDF Generation Logic
         function openQuoteModal() {
             if (!activeLookupItem) return;
             
@@ -1636,9 +2478,10 @@
             document.getElementById('quote-cust-phone').value = "";
             document.getElementById('quote-cust-email').value = "";
             document.getElementById('quote-notes').value = "";
-            customQuoteAccessories = [];
             document.getElementById('custom-acc-sku-input').value = "";
-            renderCustomAccessoriesList();
+            
+            // Sync Lessons toggle from Simple Quote bubble
+            document.getElementById('chk-quote-lessons').checked = document.getElementById('chk-lessons').checked;
             
             let twoWeeksFromNow = new Date();
             twoWeeksFromNow.setDate(twoWeeksFromNow.getDate() + 14);
@@ -1648,7 +2491,7 @@
             document.getElementById('equity-input-container').classList.add('hidden');
             document.getElementById('quote-equity-val').value = "0.00";
 
-            populateRecommendedAccessories();
+            renderQuoteModalAccessories();
             document.getElementById('quote-modal').classList.remove('hidden');
         }
 
@@ -1666,49 +2509,66 @@
             }
         }
 
-        function populateRecommendedAccessories() {
-            const container = document.getElementById('quote-accessories-container');
-            container.innerHTML = "";
-            if (!activeLookupItem || !activeLookupItem.desc) {
-                container.innerHTML = `<div class="text-slate-400 italic">No recommended accessories for this item.</div>`;
-                return;
+        function renderQuoteModalAccessories() {
+            const recContainer = document.getElementById('quote-accessories-container');
+            const customContainer = document.getElementById('custom-accessories-list');
+            recContainer.innerHTML = "";
+            customContainer.innerHTML = "";
+
+            const simpleAccBubbleEnabled = document.getElementById('chk-accessories').checked;
+
+            let defaultAccs = activeItemAccessories.filter(a => !a.isCustom);
+            let customAccs = activeItemAccessories.filter(a => a.isCustom);
+
+            if (defaultAccs.length === 0) {
+                recContainer.innerHTML = `<div class="text-slate-400 italic">No recommended accessory keywords matched for this product. Use search below to add custom accessories.</div>`;
+            } else {
+                defaultAccs.forEach(acc => {
+                    let globalIdx = activeItemAccessories.indexOf(acc);
+                    // Checked by default in Complex Quote if either bubble wasn't touched or item is checked
+                    let isChecked = simpleAccBubbleEnabled ? acc.checked : acc.checked;
+                    recContainer.innerHTML += `
+                        <label class="flex items-center justify-between bg-white border border-slate-200 rounded-xl p-2.5 cursor-pointer hover:border-rose-400 transition-all">
+                            <div class="flex items-center space-x-2.5">
+                                <input type="checkbox" data-sku="${acc.sku}" data-price="${acc.price}" data-name="${escapeHtml(acc.name)}" ${isChecked ? 'checked' : ''} onchange="syncModalAccessoryCheck(${globalIdx}, this.checked)" class="w-4 h-4 text-rose-900 rounded border-slate-300 focus:ring-rose-900">
+                                <div>
+                                    <span class="font-semibold text-slate-800 block">${escapeHtml(acc.name)}</span>
+                                    <span class="text-[10px] font-mono text-slate-500">SKU: ${acc.sku}</span>
+                                </div>
+                            </div>
+                            <span class="font-bold brand-red-text text-xs">$${acc.price.toFixed(2)}</span>
+                        </label>
+                    `;
+                });
             }
 
-            let descLower = activeLookupItem.desc.toLowerCase();
-            let matchedSkus = [];
-
-            for (let rule of accessoryKeywordRules) {
-                let matchFound = rule.keywords.some(kw => descLower.includes(kw.toLowerCase()));
-                if (matchFound) {
-                    matchedSkus = rule.skus;
-                    break;
-                }
-            }
-
-            if (matchedSkus.length === 0) {
-                container.innerHTML = `<div class="text-slate-400 italic">No recommended accessory keywords matched for this product. Use search below to add custom accessories.</div>`;
-                return;
-            }
-
-            matchedSkus.forEach((accSku, idx) => {
-                let normalizedAccSku = normalizeSku(accSku);
-                let accItem = productDatabase[normalizedAccSku];
-                let accName = accItem ? accItem.desc : `Accessory SKU ${normalizedAccSku}`;
-                let accPrice = accItem ? parsePriceToNumber(accItem.sell !== "N/A" && accItem.sell !== "" ? accItem.sell : accItem.edlp) : 0.00;
-
-                container.innerHTML += `
-                    <label class="flex items-center justify-between bg-white border border-slate-200 rounded-xl p-2.5 cursor-pointer hover:border-rose-400 transition-all">
+            customAccs.forEach(acc => {
+                let globalIdx = activeItemAccessories.indexOf(acc);
+                customContainer.innerHTML += `
+                    <div class="flex items-center justify-between bg-white border border-slate-200 rounded-xl p-2.5">
                         <div class="flex items-center space-x-2.5">
-                            <input type="checkbox" id="acc-chk-${idx}" data-sku="${normalizedAccSku}" data-price="${accPrice}" data-name="${escapeHtml(accName)}" checked class="w-4 h-4 text-rose-900 rounded border-slate-300 focus:ring-rose-900">
+                            <input type="checkbox" data-sku="${acc.sku}" data-price="${acc.price}" data-name="${escapeHtml(acc.name)}" ${acc.checked ? 'checked' : ''} onchange="syncModalAccessoryCheck(${globalIdx}, this.checked)" class="w-4 h-4 text-rose-900 rounded border-slate-300 focus:ring-rose-900">
                             <div>
-                                <span class="font-semibold text-slate-800 block">${escapeHtml(accName)}</span>
-                                <span class="text-[10px] font-mono text-slate-500">SKU: ${normalizedAccSku}</span>
+                                <span class="font-semibold text-slate-800 block">${escapeHtml(acc.name)}</span>
+                                <span class="text-[10px] font-mono text-slate-500">SKU: ${acc.sku}</span>
                             </div>
                         </div>
-                        <span class="font-bold brand-red-text text-xs">$${accPrice.toFixed(2)}</span>
-                    </label>
+                        <div class="flex items-center space-x-3">
+                            <span class="font-bold brand-red-text text-xs">$${acc.price.toFixed(2)}</span>
+                            <button type="button" onclick="removeSharedAccessory(${globalIdx})" class="text-slate-400 hover:text-rose-900 text-xs font-bold">&times;</button>
+                        </div>
+                    </div>
                 `;
             });
+        }
+
+        function syncModalAccessoryCheck(idx, isChecked) {
+            if (activeItemAccessories[idx]) {
+                activeItemAccessories[idx].checked = isChecked;
+                renderSimpleAccessoriesList();
+                updateBubbleVisualStates();
+                recalculateTotals();
+            }
         }
 
         function addCustomAccessory() {
@@ -1726,46 +2586,23 @@
 
             let price = parsePriceToNumber(dbItem.sell !== "N/A" && dbItem.sell !== "" ? dbItem.sell : dbItem.edlp);
             
-            if (customQuoteAccessories.some(a => a.sku === sku)) {
+            if (activeItemAccessories.some(a => a.sku === sku)) {
                 alertBox(`Accessory SKU ${sku} is already added.`, "Already Added", true);
                 return;
             }
 
-            customQuoteAccessories.push({
+            activeItemAccessories.push({
                 sku: sku,
                 name: dbItem.desc,
-                price: price
+                price: price,
+                checked: true,
+                isCustom: true
             });
 
-            renderCustomAccessoriesList();
-        }
-
-        function removeCustomAccessory(sku) {
-            customQuoteAccessories = customQuoteAccessories.filter(a => a.sku !== sku);
-            renderCustomAccessoriesList();
-        }
-
-        function renderCustomAccessoriesList() {
-            const container = document.getElementById('custom-accessories-list');
-            container.innerHTML = "";
-
-            customQuoteAccessories.forEach(acc => {
-                container.innerHTML += `
-                    <div class="flex items-center justify-between bg-white border border-slate-200 rounded-xl p-2.5">
-                        <div class="flex items-center space-x-2.5">
-                            <input type="checkbox" id="custom-acc-chk-${acc.sku}" data-sku="${acc.sku}" data-price="${acc.price}" data-name="${escapeHtml(acc.name)}" checked class="w-4 h-4 text-rose-900 rounded border-slate-300 focus:ring-rose-900">
-                            <div>
-                                <span class="font-semibold text-slate-800 block">${escapeHtml(acc.name)}</span>
-                                <span class="text-[10px] font-mono text-slate-500">SKU: ${acc.sku}</span>
-                            </div>
-                        </div>
-                        <div class="flex items-center space-x-3">
-                            <span class="font-bold brand-red-text text-xs">$${acc.price.toFixed(2)}</span>
-                            <button type="button" onclick="removeCustomAccessory('${acc.sku}')" class="text-slate-400 hover:text-rose-900 text-xs font-bold">&times;</button>
-                        </div>
-                    </div>
-                `;
-            });
+            renderQuoteModalAccessories();
+            renderSimpleAccessoriesList();
+            updateBubbleVisualStates();
+            recalculateTotals();
         }
 
         function generatePDFQuote() {
@@ -1810,6 +2647,9 @@
                 coverageSkuCode = getCoverageSku(originalBasePrice, currentSoundcareTerm);
             }
 
+            const useLessons = document.getElementById('chk-quote-lessons').checked;
+            let lessonsCost = useLessons ? LESSONS_PROMO_PRICE : 0;
+
             let selectedAccessories = [];
             let accCheckboxes = document.querySelectorAll('#quote-accessories-container input[type="checkbox"]');
             accCheckboxes.forEach(chk => {
@@ -1837,7 +2677,7 @@
             let taxableSubtotal = adjustedSubtotal + (useSoundcare && !exemptSoundcareTax && !applyVaTax ? coverageCost : 0) + accessoriesTotal;
             let taxAmount = taxableSubtotal * (currentTaxRate / 100);
             let totalTaxAmount = taxAmount + (useSoundcare && applyVaTax ? coverageTax : 0);
-            let finalTotal = adjustedSubtotal + coverageCost + accessoriesTotal + totalTaxAmount;
+            let finalTotal = adjustedSubtotal + coverageCost + accessoriesTotal + lessonsCost + totalTaxAmount;
 
             doc.setFillColor(139, 37, 0); 
             doc.rect(0, 0, 210, 28, "F");
@@ -1917,6 +2757,13 @@
                 yPos += 8;
             }
 
+            if (useLessons) {
+                doc.text("LESSONS", 18, yPos);
+                doc.text("First Month Private Lessons Promo (Tax-Exempt)", 45, yPos);
+                doc.text(`$${LESSONS_PROMO_PRICE.toFixed(2)}`, 185, yPos, { align: "right" });
+                yPos += 8;
+            }
+
             selectedAccessories.forEach(acc => {
                 doc.text(normalizeSku(acc.sku), 18, yPos);
                 doc.text(acc.name.substring(0, 58), 45, yPos);
@@ -1929,7 +2776,7 @@
             doc.line(14, yPos, 196, yPos);
             yPos += 8;
 
-            let subtotalAll = adjustedSubtotal + coverageCost + accessoriesTotal;
+            let subtotalAll = adjustedSubtotal + coverageCost + accessoriesTotal + lessonsCost;
 
             doc.text("Subtotal:", 140, yPos);
             doc.text(`$${subtotalAll.toFixed(2)}`, 185, yPos, { align: "right" });
@@ -1964,9 +2811,7 @@
             doc.setFont("Helvetica", "bold");
             doc.setTextColor(139, 37, 0);
             
-            const promoText = "Ask any of our associates about taking a free trial lesson with any of our professional instructors!\n\nSign up on Saturday, October 24th to get an extra free lesson in your first month!\n\nOther family members ready to join? This month, families who sign up more than one student get 10% off each student’s lessons!";
-            
-            doc.text(promoText, 14, yPos, { maxWidth: 180 });
+            doc.text(activePromoText, 14, yPos, { maxWidth: 180 });
 
             doc.save(`Quote_${normalizeSku(activeLookupItem.sku)}_${custName.replace(/\s+/g, '_')}.pdf`);
             closeQuoteModal();
