@@ -893,25 +893,18 @@
                 return { sku: String(rawVal ?? "").trim(), isUpc: false, matchedUpc: null, error: null };
             }
 
-            if ([10, 12, 13, 14].includes(digitsOnly.length)) {
-                const candidateKeys = new Set([digitsOnly]);
-                if (digitsOnly.length === 10) {
-                    candidateKeys.add("00" + digitsOnly);
-                    candidateKeys.add("000" + digitsOnly);
-                    candidateKeys.add("0000" + digitsOnly);
-                } else if (digitsOnly.length === 12) {
-                    candidateKeys.add("0" + digitsOnly);
-                    candidateKeys.add("00" + digitsOnly);
-                } else if (digitsOnly.length === 13) {
-                    candidateKeys.add("0" + digitsOnly);
-                    if (digitsOnly.startsWith("0")) candidateKeys.add(digitsOnly.slice(1));
-                } else if (digitsOnly.length === 14) {
-                    if (digitsOnly.startsWith("0")) candidateKeys.add(digitsOnly.slice(1));
-                    if (digitsOnly.startsWith("00")) candidateKeys.add(digitsOnly.slice(2));
-                }
+            if (digitsOnly.length >= 10 && digitsOnly.length <= 14) {
+                const trimmedNoLeadingZeros = digitsOnly.replace(/^0+/, '');
+                const candidateKeys = new Set([
+                    digitsOnly,
+                    trimmedNoLeadingZeros,
+                    digitsOnly.padStart(12, '0'),
+                    digitsOnly.padStart(13, '0'),
+                    digitsOnly.padStart(14, '0')
+                ]);
 
                 for (let key of candidateKeys) {
-                    if (upcToSkuDatabase[key]) {
+                    if (key && upcToSkuDatabase[key]) {
                         return { sku: upcToSkuDatabase[key], isUpc: true, matchedUpc: digitsOnly, error: null };
                     }
                 }
@@ -920,7 +913,7 @@
                     sku: null,
                     isUpc: true,
                     matchedUpc: digitsOnly,
-                    error: `UPC ${digitsOnly} was not found in MA_UPCs.xlsx.`
+                    error: `UPC ${digitsOnly} was not found in Column A of MA_UPCs.xlsx.`
                 };
             }
 
@@ -929,32 +922,28 @@
 
         function parseUpcRowsIntoDatabase(rows) {
             if (!rows || rows.length === 0) return 0;
-            let keys = Object.keys(rows[0]);
-
-            let skuKey = keys.find(k => ['sku', 'variant number', 'item number', 'item'].includes(k.trim().toLowerCase()));
-            let upcKey = keys.find(k => ['upc', 'upc code', 'barcode', 'ean', 'gtin', 'upcs'].includes(k.trim().toLowerCase()));
-
-            if (!skuKey && keys.length >= 2) skuKey = keys[0];
-            if (!upcKey && keys.length >= 2) upcKey = keys[1];
-            if (!skuKey || !upcKey) return 0;
 
             let mappedCount = 0;
             rows.forEach(row => {
-                let rawSku = String(row[skuKey] ?? "").trim();
-                let rawUpc = String(row[upcKey] ?? "").replace(/[^0-9]/g, '');
+                // Read strictly from Column A (index 0) as UPC and Column B (index 1) as SKU
+                let values = Object.values(row);
+                if (values.length < 2) return;
+
+                let rawUpc = String(values[0] ?? "").replace(/[^0-9]/g, '');
+                let rawSku = String(values[1] ?? "").trim();
                 if (!rawSku || !rawUpc) return;
 
                 let normalizedSku = normalizeSku(rawSku);
-                upcToSkuDatabase[rawUpc] = normalizedSku;
+                let trimmedUpc = rawUpc.replace(/^0+/, '');
 
-                if (rawUpc.length === 12) {
-                    upcToSkuDatabase["0" + rawUpc] = normalizedSku;
-                    upcToSkuDatabase["00" + rawUpc] = normalizedSku;
-                } else if (rawUpc.length === 13 && rawUpc.startsWith("0")) {
-                    upcToSkuDatabase[rawUpc.slice(1)] = normalizedSku;
-                } else if (rawUpc.length === 14 && rawUpc.startsWith("00")) {
-                    upcToSkuDatabase[rawUpc.slice(2)] = normalizedSku;
+                upcToSkuDatabase[rawUpc] = normalizedSku;
+                if (trimmedUpc) {
+                    upcToSkuDatabase[trimmedUpc] = normalizedSku;
                 }
+                upcToSkuDatabase[rawUpc.padStart(12, '0')] = normalizedSku;
+                upcToSkuDatabase[rawUpc.padStart(13, '0')] = normalizedSku;
+                upcToSkuDatabase[rawUpc.padStart(14, '0')] = normalizedSku;
+
                 mappedCount++;
             });
             return mappedCount;
