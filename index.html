@@ -151,8 +151,8 @@
                     <div class="absolute inset-0 border-2 border-rose-500/40 pointer-events-none flex items-center justify-center z-10">
                         <div class="w-3/4 h-24 border-2 border-dashed border-rose-400 rounded-lg animate-pulse"></div>
                     </div>
-                    <div class="absolute bottom-3 z-20 bg-slate-900/80 backdrop-blur-md text-white text-xs px-3 py-1.5 rounded-lg">
-                        Align SKU or UPC Barcode within frame
+                    <div id="camera-scan-status" class="absolute bottom-3 z-20 bg-slate-900/80 backdrop-blur-md text-white text-xs px-3 py-1.5 rounded-lg">
+                        Align SKU (Code 128) or UPC-A/EAN-13 within frame
                     </div>
                 </div>
             </div>
@@ -453,8 +453,8 @@
                         <div class="absolute inset-0 border-2 border-rose-500/40 pointer-events-none flex items-center justify-center z-10">
                             <div class="w-3/4 h-24 border-2 border-dashed border-rose-400 rounded-lg animate-pulse"></div>
                         </div>
-                        <div class="absolute bottom-3 z-20 bg-slate-900/80 backdrop-blur-md text-white text-xs px-3 py-1.5 rounded-lg">
-                            Align Barcode within frame
+                        <div id="cycle-camera-scan-status" class="absolute bottom-3 z-20 bg-slate-900/80 backdrop-blur-md text-white text-xs px-3 py-1.5 rounded-lg">
+                            Align SKU (Code 128) or UPC-A/EAN-13 within frame
                         </div>
                     </div>
                 </div>
@@ -776,6 +776,12 @@
         
         let activeLookupItem = null; 
         let selectedPriceType = 'sell'; 
+
+        // Multi-frame barcode consensus buffers to eliminate single-frame misreads
+        let scannerReadBuffer = [];
+        let cycleScannerReadBuffer = [];
+        const REQUIRED_CONSENSUS_READS = 3;
+        const MAX_BARCODE_FRAME_ERROR = 0.22;
         
         let currentDiscountPercent = 10;
         let currentTicketDiscountPercent = 10;
@@ -1851,6 +1857,10 @@
             const container = document.getElementById('cycle-camera-container');
             container.classList.remove('hidden');
             isCycleCameraActive = true;
+            cycleScannerReadBuffer = [];
+
+            const statusEl = document.getElementById('cycle-camera-scan-status');
+            if (statusEl) statusEl.innerText = "Align SKU (Code 128) or UPC-A/EAN-13 within frame";
 
             Quagga.init({
                 inputStream: {
@@ -1858,12 +1868,23 @@
                     type: "LiveStream",
                     target: document.querySelector('#cycle-interactive'),
                     constraints: {
-                        facingMode: "environment"
+                        facingMode: "environment",
+                        width: { ideal: 1280 },
+                        height: { ideal: 720 },
+                        focusMode: "continuous"
                     },
                 },
+                locator: {
+                    patchSize: "medium",
+                    halfSample: true
+                },
+                numOfWorkers: navigator.hardwareConcurrency ? Math.min(4, navigator.hardwareConcurrency) : 2,
+                frequency: 15,
                 decoder: {
-                    readers: ["code_128_reader", "upc_reader", "ean_reader"]
-                }
+                    readers: ["code_128_reader", "upc_reader", "ean_reader"],
+                    multiple: false
+                },
+                locate: true
             }, function(err) {
                 if (err) {
                     console.error(err);
@@ -1885,21 +1906,37 @@
                 } catch(e) {}
             }
             isCycleCameraActive = false;
+            cycleScannerReadBuffer = [];
             let container = document.getElementById('cycle-camera-container');
             if (container) container.classList.add('hidden');
         }
 
         function onCycleBarcodeDetected(result) {
-            if (result && result.codeResult && result.codeResult.code) {
-                let resolved = resolveInputToSku(result.codeResult.code);
-                stopCycleCamera();
-                if (resolved.error) {
-                    alertBox(resolved.error, "UPC Not Found", true);
-                    return;
-                }
-                document.getElementById('cycle-manual-sku-input').value = resolved.sku;
-                processScannedCycleSku(resolved.sku);
+            if (!result || !result.codeResult || !result.codeResult.code) return;
+            if (!isBarcodeFrameConfident(result)) return;
+
+            const rawCode = String(result.codeResult.code).trim();
+            cycleScannerReadBuffer.push(rawCode);
+            if (cycleScannerReadBuffer.length > REQUIRED_CONSENSUS_READS) {
+                cycleScannerReadBuffer.shift();
             }
+
+            const statusEl = document.getElementById('cycle-camera-scan-status');
+            const matches = cycleScannerReadBuffer.filter(c => c === rawCode).length;
+            if (statusEl && matches < REQUIRED_CONSENSUS_READS) {
+                statusEl.innerText = `Verifying barcode (${matches}/${REQUIRED_CONSENSUS_READS})... Hold steady`;
+                return;
+            }
+
+            cycleScannerReadBuffer = [];
+            let resolved = resolveInputToSku(rawCode);
+            stopCycleCamera();
+            if (resolved.error) {
+                alertBox(resolved.error, "UPC Not Found", true);
+                return;
+            }
+            document.getElementById('cycle-manual-sku-input').value = resolved.sku;
+            processScannedCycleSku(resolved.sku);
         }
 
         function processScannedCycleSku(sku) {
@@ -2007,39 +2044,32 @@
             input.focus();
         }
 
-        function initializeRecommendedAccessoriesForItem(desc) {
-            activeItemAccessories = [];
-            if (!desc) return;
-            let descLower = desc.toLowerCase();
-            let matchedEntries = [];
+        function parsePriceToNumber(val) {
+            if (typeof val === 'number') return val;
+            if (!val) return 0;
+            let clean = String(val).replace(/[^0-9.]/g, '');
+            let num = parseFloat(clean);
+            return isNaN(num) ? 0 : num;
+        }
 
-            for (let rule of accessoryKeywordRules) {
-                let matchFound = rule.keywords.some(kw => descLower.includes(kw.toLowerCase()));
-                if (matchFound) {
-                    matchedEntries = rule.skus;
-                    break;
-                }
-            }
+        function formatPrice(val) {
+            let num = parsePriceToNumber(val);
+            return `$${num.toFixed(2)}`;
+        }
 
-            matchedEntries.forEach(entry => {
-                let normalizedAccSku = getRuleSkuCode(entry);
-                let accItem = productDatabase[normalizedAccSku];
-                let accName = getAccessoryDisplayName(entry);
-                let accPrice = accItem ? parsePriceToNumber(accItem.sell !== "N/A" && accItem.sell !== "" ? accItem.sell : accItem.edlp) : 0.00;
-
-                activeItemAccessories.push({
-                    sku: normalizedAccSku,
-                    name: accName,
-                    price: accPrice,
-                    checked: true,
-                    isCustom: false
-                });
-            });
+        function isBarcodeFrameConfident(result) {
+            if (!result || !result.codeResult || !result.codeResult.decodedCodes) return true;
+            const errors = result.codeResult.decodedCodes
+                .filter(d => typeof d.error === 'number')
+                .map(d => d.error);
+            if (errors.length === 0) return true;
+            const avgError = errors.reduce((sum, e) => sum + e, 0) / errors.length;
+            return avgError <= MAX_BARCODE_FRAME_ERROR;
         }
 
         function performLookup(sku, resetAddons = true, matchedUpc = null) {
             const cleanSku = normalizeSku(sku);
-            
+
             if (Object.keys(productDatabase).length === 0) {
                 alertBox("Cloud pricing files are still loading or empty. Please check Settings or upload backup files.", "Database Empty", true);
                 switchTab('settings');
@@ -2050,9 +2080,7 @@
             const card = document.getElementById('result-card');
             const pricesGrid = document.getElementById('res-prices-grid');
             const customerOptions = document.getElementById('res-customer-options');
-            const hubDiscountBox = document.getElementById('hub-discount-box');
-            const spokesSvg = document.getElementById('hub-spokes-svg');
-            
+
             card.classList.remove('hidden');
             document.getElementById('res-sku-val').innerText = cleanSku;
 
@@ -2065,19 +2093,19 @@
 
             if (item) {
                 activeLookupItem = { sku: cleanSku, ...item };
-                document.getElementById('res-sku-label').innerText = matchedUpc ? `UPC MATCH → SKU` : `SKU MATCH FOUND`;
+                document.getElementById('res-sku-label').innerText = matchedUpc
+                    ? `UPC ${matchedUpc} → SKU MATCH`
+                    : `SKU MATCH FOUND`;
                 document.getElementById('res-desc').innerText = item.desc;
 
+                let hasPrices = false;
                 if (resetAddons) {
                     if (item.sell !== "N/A" && item.sell !== "") {
                         selectedPriceType = 'sell';
                     } else if (item.edlp !== "N/A" && item.edlp !== "") {
                         selectedPriceType = 'edlp';
                     }
-                    initializeRecommendedAccessoriesForItem(item.desc);
                 }
-
-                let hasPrices = false;
 
                 if (item.sell !== "N/A" && item.sell !== "") {
                     hasPrices = true;
@@ -2087,13 +2115,13 @@
                     let isSelected = selectedPriceType === 'sell';
 
                     pricesGrid.innerHTML += `
-                        <div onclick="selectPriceType('sell')" class="cursor-pointer rounded-2xl p-3 border transition-all text-left ${isSelected ? 'bg-rose-50 border-rose-900 shadow-xs ring-2 ring-rose-900/20' : 'bg-slate-50 border-slate-200 hover:bg-rose-50/40'}">
+                        <div onclick="selectPriceType('sell')" class="cursor-pointer rounded-2xl p-3.5 border transition-all ${isSelected ? 'bg-rose-100/80 border-rose-400 shadow-sm ring-2 ring-rose-900/30' : 'bg-rose-50 border-rose-100 hover:bg-rose-100/50'}">
                             <div class="flex justify-between items-center">
-                                <span class="text-[11px] font-bold brand-red-text uppercase">Sell Price</span>
-                                <i class="fa-solid ${isSelected ? 'fa-circle-check brand-red-text' : 'fa-circle text-slate-300'} text-sm"></i>
+                                <span class="text-xs font-semibold brand-red-text uppercase">Sell Price</span>
+                                <i class="fa-solid ${isSelected ? 'fa-circle-check brand-red-text' : 'fa-circle text-rose-300'} text-sm"></i>
                             </div>
-                            <div class="text-xl sm:text-2xl font-extrabold brand-red-text mt-0.5">${formatPrice(item.sell)}</div>
-                            <div class="text-[11px] text-slate-500 mt-0.5">+ Tax (${currentTaxRate}%): <span class="font-semibold text-slate-700">$${totalWithTax.toFixed(2)}</span></div>
+                            <div class="text-2xl font-extrabold brand-red-text mt-1">${formatPrice(item.sell)}</div>
+                            <div class="text-xs text-slate-500 mt-1">+ Tax (${currentTaxRate}%): <span class="font-semibold text-slate-700">$${totalWithTax.toFixed(2)}</span></div>
                         </div>
                     `;
                 }
@@ -2106,13 +2134,13 @@
                     let isSelected = selectedPriceType === 'edlp';
 
                     pricesGrid.innerHTML += `
-                        <div onclick="selectPriceType('edlp')" class="cursor-pointer rounded-2xl p-3 border transition-all text-left ${isSelected ? 'bg-blue-50 border-blue-600 shadow-xs ring-2 ring-blue-500/20' : 'bg-slate-50 border-slate-200 hover:bg-blue-50/40'}">
+                        <div onclick="selectPriceType('edlp')" class="cursor-pointer rounded-2xl p-3.5 border transition-all ${isSelected ? 'bg-blue-100/80 border-blue-400 shadow-sm ring-2 ring-blue-500/30' : 'bg-blue-50 border-blue-100 hover:bg-blue-100/50'}">
                             <div class="flex justify-between items-center">
-                                <span class="text-[11px] font-bold text-blue-700 uppercase">StorEDLP Price</span>
-                                <i class="fa-solid ${isSelected ? 'fa-circle-check text-blue-600' : 'fa-circle text-slate-300'} text-sm"></i>
+                                <span class="text-xs font-semibold text-blue-700 uppercase">StorEDLP Price</span>
+                                <i class="fa-solid ${isSelected ? 'fa-circle-check text-blue-600' : 'fa-circle text-blue-300'} text-sm"></i>
                             </div>
-                            <div class="text-xl sm:text-2xl font-extrabold text-blue-700 mt-0.5">${formatPrice(item.edlp)}</div>
-                            <div class="text-[11px] text-slate-500 mt-0.5">+ Tax (${currentTaxRate}%): <span class="font-semibold text-slate-700">$${totalWithTax.toFixed(2)}</span></div>
+                            <div class="text-2xl font-extrabold text-blue-700 mt-1">${formatPrice(item.edlp)}</div>
+                            <div class="text-xs text-slate-500 mt-1">+ Tax (${currentTaxRate}%): <span class="font-semibold text-slate-700">$${totalWithTax.toFixed(2)}</span></div>
                         </div>
                     `;
                 }
@@ -2120,141 +2148,85 @@
                 if (!hasPrices) {
                     pricesGrid.innerHTML = `<div class="col-span-2 text-sm text-slate-500 italic text-center py-2">No pricing data available for this SKU.</div>`;
                     customerOptions.classList.add('hidden');
-                    hubDiscountBox.classList.add('hidden');
-                    spokesSvg.classList.add('hidden');
                 } else {
                     customerOptions.classList.remove('hidden');
-                    hubDiscountBox.classList.remove('hidden');
-                    spokesSvg.classList.remove('hidden');
-
                     if (resetAddons) {
                         document.getElementById('chk-discount').checked = false;
                         document.getElementById('discount-slider-container').classList.add('hidden');
-                        
                         document.getElementById('chk-soundcare').checked = false;
                         document.getElementById('chk-accessories').checked = false;
                         document.getElementById('chk-lessons').checked = false;
                         document.getElementById('chk-financing').checked = false;
                         document.getElementById('financing-term-container').classList.add('hidden');
-                        
+
                         currentDiscountPercent = 10;
                         document.getElementById('discount-range').value = 10;
                         document.getElementById('discount-val-label').innerText = '10%';
                         currentSoundcareTerm = 2;
                         currentSoundcareCondition = 'NEW';
                         currentFinancingMonths = 6;
-                    }
 
-                    renderSimpleAccessoriesList();
-                    updateBubbleVisualStates();
+                        initializeRecommendedAccessoriesForItem(item.desc);
+                        renderSimpleAccessoriesList();
+                    }
                     updateTermButtonUI();
+                    updateBubbleVisualStates();
                     recalculateTotals();
                 }
 
                 pricesGrid.className = `grid grid-cols-1 ${pricesGrid.children.length > 1 ? 'sm:grid-cols-2' : ''} gap-3 mt-4 pt-4 border-t border-slate-100`;
-
             } else {
                 activeLookupItem = null;
                 document.getElementById('res-sku-label').innerText = `SKU NOT FOUND`;
                 document.getElementById('res-desc').innerText = "No description available in cloud/database";
                 pricesGrid.innerHTML = `<div class="col-span-2 text-sm text-rose-600 font-semibold text-center py-2">SKU <code>${escapeHtml(cleanSku)}</code> was not found in the loaded spreadsheets.</div>`;
                 customerOptions.classList.add('hidden');
-                hubDiscountBox.classList.add('hidden');
-                spokesSvg.classList.add('hidden');
             }
         }
 
-        function handleBubbleCardClick(event, type) {
-            if (type === 'soundcare') {
-                const chk = document.getElementById('chk-soundcare');
-                chk.checked = !chk.checked;
-                toggleSoundcareWidget();
-            } else if (type === 'accessories') {
-                const chk = document.getElementById('chk-accessories');
-                chk.checked = !chk.checked;
-                toggleAccessoriesWidget();
-            } else if (type === 'lessons') {
-                const chk = document.getElementById('chk-lessons');
-                chk.checked = !chk.checked;
-                toggleLessonsWidget();
-            }
+        function selectPriceType(type) {
+            if (!activeLookupItem) return;
+            if (type === 'sell' && (activeLookupItem.sell === "N/A" || activeLookupItem.sell === "")) return;
+            if (type === 'edlp' && (activeLookupItem.edlp === "N/A" || activeLookupItem.edlp === "")) return;
+
+            selectedPriceType = type;
+            performLookup(activeLookupItem.sku, false);
         }
 
-        function updateBubbleVisualStates() {
-            const scActive = document.getElementById('chk-soundcare').checked;
-            const accActive = document.getElementById('chk-accessories').checked;
-            const lesActive = document.getElementById('chk-lessons').checked;
+        function initializeRecommendedAccessoriesForItem(desc) {
+            activeItemAccessories = [];
+            if (!desc) return;
+            let descLower = desc.toLowerCase();
+            let matchedEntries = [];
 
-            const scBubble = document.getElementById('bubble-soundcare');
-            const scIcon = document.getElementById('icon-soundcare');
-            const scSpoke = document.getElementById('spoke-line-soundcare');
-            if (scActive) {
-                scBubble.className = "spoke-bubble spoke-bubble-active cursor-pointer bg-white border-2 border-rose-900 rounded-[2rem] p-4 sm:p-5 shadow-lg shadow-rose-900/10 flex flex-col justify-between select-none ring-2 ring-rose-900/15";
-                scIcon.className = "w-9 h-9 rounded-full brand-red text-white flex items-center justify-center text-sm shrink-0 transition-colors";
-                document.getElementById('soundcare-inactive-hint').classList.add('hidden');
-                document.getElementById('soundcare-term-container').classList.remove('hidden');
-                document.getElementById('soundcare-badge').className = "text-[11px] font-bold brand-red-text bg-rose-100 px-2.5 py-0.5 rounded-full";
-                const condLabel = currentSoundcareCondition === 'USED' ? 'Used' : 'New';
-                document.getElementById('soundcare-badge').innerText = `${condLabel} • ${currentSoundcareTerm}-Yr`;
-                if (scSpoke) { scSpoke.setAttribute('stroke', '#8B2500'); scSpoke.removeAttribute('stroke-dasharray'); }
-            } else {
-                scBubble.className = "spoke-bubble spoke-bubble-inactive cursor-pointer bg-white border-2 border-slate-300 rounded-[2rem] p-4 sm:p-5 shadow-sm flex flex-col justify-between select-none";
-                scIcon.className = "w-9 h-9 rounded-full bg-slate-200 text-slate-600 flex items-center justify-center text-sm shrink-0 transition-colors";
-                document.getElementById('soundcare-inactive-hint').classList.remove('hidden');
-                document.getElementById('soundcare-term-container').classList.add('hidden');
-                document.getElementById('soundcare-badge').className = "text-[11px] font-bold text-slate-500 bg-slate-100 px-2.5 py-0.5 rounded-full";
-                document.getElementById('soundcare-badge').innerText = "Tap to Activate";
-                if (scSpoke) { scSpoke.setAttribute('stroke', '#cbd5e1'); scSpoke.setAttribute('stroke-dasharray', '6,6'); }
-            }
-
-            const accBubble = document.getElementById('bubble-accessories');
-            const accIcon = document.getElementById('icon-accessories');
-            const accSpoke = document.getElementById('spoke-line-accessories');
-            if (accActive) {
-                accBubble.className = "spoke-bubble spoke-bubble-active cursor-pointer bg-white border-2 border-rose-900 rounded-[2rem] p-4 sm:p-5 shadow-lg shadow-rose-900/10 flex flex-col justify-between select-none ring-2 ring-rose-900/15";
-                accIcon.className = "w-9 h-9 rounded-full brand-red text-white flex items-center justify-center text-sm shrink-0 transition-colors";
-                document.getElementById('accessories-inactive-hint').classList.add('hidden');
-                document.getElementById('simple-accessories-container').classList.remove('hidden');
-                let selectedCount = activeItemAccessories.filter(a => a.checked).length;
-                document.getElementById('accessories-badge').className = "text-[11px] font-bold brand-red-text bg-rose-100 px-2.5 py-0.5 rounded-full";
-                document.getElementById('accessories-badge').innerText = `Active (${selectedCount} item${selectedCount === 1 ? '' : 's'})`;
-                if (accSpoke) { accSpoke.setAttribute('stroke', '#8B2500'); accSpoke.removeAttribute('stroke-dasharray'); }
-            } else {
-                accBubble.className = "spoke-bubble spoke-bubble-inactive cursor-pointer bg-white border-2 border-slate-300 rounded-[2rem] p-4 sm:p-5 shadow-sm flex flex-col justify-between select-none";
-                accIcon.className = "w-9 h-9 rounded-full bg-slate-200 text-slate-600 flex items-center justify-center text-sm shrink-0 transition-colors";
-                document.getElementById('accessories-inactive-hint').classList.remove('hidden');
-                document.getElementById('simple-accessories-container').classList.add('hidden');
-                document.getElementById('accessories-badge').className = "text-[11px] font-bold text-slate-500 bg-slate-100 px-2.5 py-0.5 rounded-full";
-                document.getElementById('accessories-badge').innerText = "Tap to Activate";
-                let previewHint = document.getElementById('accessories-preview-count');
-                if (previewHint) {
-                    previewHint.innerText = activeItemAccessories.length > 0 ? `${activeItemAccessories.length} recommended add-on${activeItemAccessories.length === 1 ? '' : 's'}` : "Add custom gear SKUs";
+            for (let rule of accessoryKeywordRules) {
+                if (rule.keywords.some(kw => descLower.includes(kw.toLowerCase()))) {
+                    matchedEntries = rule.skus || [];
+                    break;
                 }
-                if (accSpoke) { accSpoke.setAttribute('stroke', '#cbd5e1'); accSpoke.setAttribute('stroke-dasharray', '6,6'); }
             }
 
-            const lesBubble = document.getElementById('bubble-lessons');
-            const lesIcon = document.getElementById('icon-lessons');
-            const lesSpoke = document.getElementById('spoke-line-lessons');
-            const lesPriceTag = document.getElementById('lessons-bubble-price');
-            if (lesActive) {
-                lesBubble.className = "spoke-bubble spoke-bubble-active cursor-pointer bg-white border-2 border-rose-900 rounded-[2rem] p-4 sm:p-5 shadow-lg shadow-rose-900/10 flex flex-col justify-between select-none ring-2 ring-rose-900/15";
-                lesIcon.className = "w-9 h-9 rounded-full brand-red text-white flex items-center justify-center text-sm shrink-0 transition-colors";
-                document.getElementById('lessons-inactive-hint').classList.add('hidden');
-                document.getElementById('lessons-active-details').classList.remove('hidden');
-                document.getElementById('lessons-badge').className = "text-[11px] font-bold brand-red-text bg-rose-100 px-2.5 py-0.5 rounded-full";
-                document.getElementById('lessons-badge').innerText = "Active (1st Mo)";
-                if (lesPriceTag) lesPriceTag.className = "text-xs font-extrabold brand-red-text";
-                if (lesSpoke) { lesSpoke.setAttribute('stroke', '#8B2500'); lesSpoke.removeAttribute('stroke-dasharray'); }
-            } else {
-                lesBubble.className = "spoke-bubble spoke-bubble-inactive cursor-pointer bg-white border-2 border-slate-300 rounded-[2rem] p-4 sm:p-5 shadow-sm flex flex-col justify-between select-none";
-                lesIcon.className = "w-9 h-9 rounded-full bg-slate-200 text-slate-600 flex items-center justify-center text-sm shrink-0 transition-colors";
-                document.getElementById('lessons-inactive-hint').classList.remove('hidden');
-                document.getElementById('lessons-active-details').classList.add('hidden');
-                document.getElementById('lessons-badge').className = "text-[11px] font-bold text-slate-500 bg-slate-100 px-2.5 py-0.5 rounded-full";
-                document.getElementById('lessons-badge').innerText = "Tap to Activate";
-                if (lesPriceTag) lesPriceTag.className = "text-xs font-extrabold text-slate-400";
-                if (lesSpoke) { lesSpoke.setAttribute('stroke', '#cbd5e1'); lesSpoke.setAttribute('stroke-dasharray', '6,6'); }
+            matchedEntries.forEach(entry => {
+                let normSku = getRuleSkuCode(entry);
+                let dbItem = productDatabase[normSku];
+                let displayName = getAccessoryDisplayName(entry);
+                let accPrice = dbItem
+                    ? parsePriceToNumber(dbItem.sell !== "N/A" && dbItem.sell !== "" ? dbItem.sell : dbItem.edlp)
+                    : 0.00;
+                activeItemAccessories.push({
+                    sku: normSku,
+                    name: displayName,
+                    price: accPrice,
+                    checked: true,
+                    isCustom: false
+                });
+            });
+
+            const previewCountEl = document.getElementById('accessories-preview-count');
+            if (previewCountEl) {
+                previewCountEl.innerText = activeItemAccessories.length > 0
+                    ? `${activeItemAccessories.length} recommended item${activeItemAccessories.length === 1 ? '' : 's'}`
+                    : `Tap to add custom SKUs`;
             }
         }
 
@@ -2264,36 +2236,33 @@
             listEl.innerHTML = "";
 
             if (activeItemAccessories.length === 0) {
-                listEl.innerHTML = `<div class="text-[11px] text-slate-400 italic text-center py-1">No preset gear matched. Add SKU below:</div>`;
+                listEl.innerHTML = `<div class="text-[11px] text-slate-400 italic text-center py-1">No preset accessories. Enter a SKU below.</div>`;
                 return;
             }
 
-            activeItemAccessories.forEach((acc, index) => {
+            activeItemAccessories.forEach((acc, idx) => {
                 listEl.innerHTML += `
-                    <label class="flex items-center justify-between gap-2 bg-slate-50 border border-slate-200 rounded-xl px-2.5 py-1.5 cursor-pointer hover:border-rose-400 transition-all">
-                        <div class="flex items-center space-x-2 min-w-0">
-                            <input type="checkbox" ${acc.checked ? 'checked' : ''} onchange="toggleSingleAccessoryItem(${index}, this.checked)" class="w-3.5 h-3.5 text-rose-900 rounded border-slate-300 focus:ring-rose-900 shrink-0">
-                            <div class="truncate">
-                                <span class="text-[11px] font-semibold text-slate-800 block truncate">${escapeHtml(acc.name)}</span>
-                                <span class="text-[9px] font-mono text-slate-400">SKU: ${acc.sku}</span>
-                            </div>
+                    <label class="flex items-center justify-between bg-slate-50 border border-slate-200 rounded-xl p-2 cursor-pointer hover:border-rose-300 transition-all text-[11px]">
+                        <div class="flex items-center space-x-2 min-w-0 pr-1">
+                            <input type="checkbox" ${acc.checked ? 'checked' : ''} onchange="toggleSimpleAccessoryItem(${idx}, this.checked)" class="w-3.5 h-3.5 text-rose-900 rounded border-slate-300 focus:ring-rose-900 shrink-0">
+                            <span class="font-semibold text-slate-800 truncate">${escapeHtml(acc.name)}</span>
                         </div>
-                        <span class="text-[11px] font-bold brand-red-text shrink-0">$${acc.price.toFixed(2)}</span>
+                        <span class="font-bold brand-red-text shrink-0">$${acc.price.toFixed(2)}</span>
                     </label>
                 `;
             });
         }
 
-        function toggleSingleAccessoryItem(index, isChecked) {
-            if (activeItemAccessories[index]) {
-                activeItemAccessories[index].checked = isChecked;
+        function toggleSimpleAccessoryItem(idx, isChecked) {
+            if (activeItemAccessories[idx]) {
+                activeItemAccessories[idx].checked = isChecked;
+                recalculateTotals();
             }
-            updateBubbleVisualStates();
-            recalculateTotals();
         }
 
         function addSimpleCustomAccessory() {
             const input = document.getElementById('simple-custom-acc-input');
+            if (!input) return;
             const rawSku = input.value.trim();
             input.value = "";
             if (!rawSku) return;
@@ -2304,15 +2273,13 @@
                 return;
             }
             let sku = resolved.sku;
-
             let dbItem = productDatabase[sku];
             if (!dbItem) {
-                alertBox(`SKU ${sku} not found in cloud/loaded price files.`, "SKU Not Found", true);
+                alertBox(`SKU ${sku} not found in loaded pricing files.`, "SKU Not Found", true);
                 return;
             }
-
             if (activeItemAccessories.some(a => a.sku === sku)) {
-                alertBox(`Accessory SKU ${sku} is already listed.`, "Already Listed", true);
+                alertBox(`SKU ${sku} is already in the accessories bubble.`, "Already Added", true);
                 return;
             }
 
@@ -2324,8 +2291,19 @@
                 checked: true,
                 isCustom: true
             });
-
             renderSimpleAccessoriesList();
+            recalculateTotals();
+        }
+
+        function handleBubbleCardClick(event, type) {
+            const chkMap = {
+                soundcare: 'chk-soundcare',
+                accessories: 'chk-accessories',
+                lessons: 'chk-lessons'
+            };
+            const chk = document.getElementById(chkMap[type]);
+            if (!chk) return;
+            chk.checked = !chk.checked;
             updateBubbleVisualStates();
             recalculateTotals();
         }
@@ -2338,6 +2316,129 @@
         function toggleLessonsWidget() {
             updateBubbleVisualStates();
             recalculateTotals();
+        }
+
+        function updateBubbleVisualStates() {
+            // 1. SoundCare Bubble & Spoke
+            const scActive = document.getElementById('chk-soundcare')?.checked;
+            const scBubble = document.getElementById('bubble-soundcare');
+            const scIcon = document.getElementById('icon-soundcare');
+            const scHint = document.getElementById('soundcare-inactive-hint');
+            const scTermBox = document.getElementById('soundcare-term-container');
+            const scBadge = document.getElementById('soundcare-badge');
+            const scLine = document.getElementById('spoke-line-soundcare');
+
+            if (scBubble) {
+                if (scActive) {
+                    scBubble.className = "spoke-bubble spoke-bubble-active cursor-pointer bg-white border-2 border-rose-900 rounded-[2rem] p-4 sm:p-5 shadow-lg shadow-rose-900/10 flex flex-col justify-between select-none";
+                    if (scIcon) scIcon.className = "w-9 h-9 rounded-full brand-red text-white flex items-center justify-center text-sm shrink-0 transition-colors";
+                    if (scHint) scHint.classList.add('hidden');
+                    if (scTermBox) scTermBox.classList.remove('hidden');
+                    if (scBadge) {
+                        scBadge.className = "text-[11px] font-bold brand-red-text bg-rose-100 px-2.5 py-0.5 rounded-full";
+                        scBadge.innerText = `Active (${currentSoundcareCondition === 'USED' ? 'Used' : 'New'} ${currentSoundcareTerm}-Yr)`;
+                    }
+                    if (scLine) {
+                        scLine.setAttribute("stroke", "#8B2500");
+                        scLine.removeAttribute("stroke-dasharray");
+                    }
+                } else {
+                    scBubble.className = "spoke-bubble spoke-bubble-inactive cursor-pointer bg-white border-2 border-slate-300 rounded-[2rem] p-4 sm:p-5 shadow-md flex flex-col justify-between select-none";
+                    if (scIcon) scIcon.className = "w-9 h-9 rounded-full bg-slate-200 text-slate-600 flex items-center justify-center text-sm shrink-0 transition-colors";
+                    if (scHint) scHint.classList.remove('hidden');
+                    if (scTermBox) scTermBox.classList.add('hidden');
+                    if (scBadge) {
+                        scBadge.className = "text-[11px] font-bold text-slate-500 bg-slate-100 px-2.5 py-0.5 rounded-full";
+                        scBadge.innerText = "Tap to Activate";
+                    }
+                    if (scLine) {
+                        scLine.setAttribute("stroke", "#cbd5e1");
+                        scLine.setAttribute("stroke-dasharray", "6,6");
+                    }
+                }
+            }
+
+            // 2. Accessories Bubble & Spoke
+            const accActive = document.getElementById('chk-accessories')?.checked;
+            const accBubble = document.getElementById('bubble-accessories');
+            const accIcon = document.getElementById('icon-accessories');
+            const accHint = document.getElementById('accessories-inactive-hint');
+            const accListBox = document.getElementById('simple-accessories-container');
+            const accBadge = document.getElementById('accessories-badge');
+            const accLine = document.getElementById('spoke-line-accessories');
+
+            if (accBubble) {
+                if (accActive) {
+                    accBubble.className = "spoke-bubble spoke-bubble-active cursor-pointer bg-white border-2 border-rose-900 rounded-[2rem] p-4 sm:p-5 shadow-lg shadow-rose-900/10 flex flex-col justify-between select-none";
+                    if (accIcon) accIcon.className = "w-9 h-9 rounded-full brand-red text-white flex items-center justify-center text-sm shrink-0 transition-colors";
+                    if (accHint) accHint.classList.add('hidden');
+                    if (accListBox) accListBox.classList.remove('hidden');
+                    if (accBadge) {
+                        const checkedCount = activeItemAccessories.filter(a => a.checked).length;
+                        accBadge.className = "text-[11px] font-bold brand-red-text bg-rose-100 px-2.5 py-0.5 rounded-full";
+                        accBadge.innerText = `${checkedCount} Selected`;
+                    }
+                    if (accLine) {
+                        accLine.setAttribute("stroke", "#8B2500");
+                        accLine.removeAttribute("stroke-dasharray");
+                    }
+                } else {
+                    accBubble.className = "spoke-bubble spoke-bubble-inactive cursor-pointer bg-white border-2 border-slate-300 rounded-[2rem] p-4 sm:p-5 shadow-md flex flex-col justify-between select-none";
+                    if (accIcon) accIcon.className = "w-9 h-9 rounded-full bg-slate-200 text-slate-600 flex items-center justify-center text-sm shrink-0 transition-colors";
+                    if (accHint) accHint.classList.remove('hidden');
+                    if (accListBox) accListBox.classList.add('hidden');
+                    if (accBadge) {
+                        accBadge.className = "text-[11px] font-bold text-slate-500 bg-slate-100 px-2.5 py-0.5 rounded-full";
+                        accBadge.innerText = "Tap to Activate";
+                    }
+                    if (accLine) {
+                        accLine.setAttribute("stroke", "#cbd5e1");
+                        accLine.setAttribute("stroke-dasharray", "6,6");
+                    }
+                }
+            }
+
+            // 3. Lessons Bubble & Spoke
+            const lesActive = document.getElementById('chk-lessons')?.checked;
+            const lesBubble = document.getElementById('bubble-lessons');
+            const lesIcon = document.getElementById('icon-lessons');
+            const lesHint = document.getElementById('lessons-inactive-hint');
+            const lesDetails = document.getElementById('lessons-active-details');
+            const lesBadge = document.getElementById('lessons-badge');
+            const lesPrice = document.getElementById('lessons-bubble-price');
+            const lesLine = document.getElementById('spoke-line-lessons');
+
+            if (lesBubble) {
+                if (lesActive) {
+                    lesBubble.className = "spoke-bubble spoke-bubble-active cursor-pointer bg-white border-2 border-rose-900 rounded-[2rem] p-4 sm:p-5 shadow-lg shadow-rose-900/10 flex flex-col justify-between select-none";
+                    if (lesIcon) lesIcon.className = "w-9 h-9 rounded-full brand-red text-white flex items-center justify-center text-sm shrink-0 transition-colors";
+                    if (lesHint) lesHint.classList.add('hidden');
+                    if (lesDetails) lesDetails.classList.remove('hidden');
+                    if (lesBadge) {
+                        lesBadge.className = "text-[11px] font-bold brand-red-text bg-rose-100 px-2.5 py-0.5 rounded-full";
+                        lesBadge.innerText = "Active Promo";
+                    }
+                    if (lesPrice) lesPrice.className = "text-xs font-extrabold brand-red-text";
+                    if (lesLine) {
+                        lesLine.setAttribute("stroke", "#8B2500");
+                        lesLine.removeAttribute("stroke-dasharray");
+                    }
+                } else {
+                    lesBubble.className = "spoke-bubble spoke-bubble-inactive cursor-pointer bg-white border-2 border-slate-300 rounded-[2rem] p-4 sm:p-5 shadow-md flex flex-col justify-between select-none";
+                    if (lesIcon) lesIcon.className = "w-9 h-9 rounded-full bg-slate-200 text-slate-600 flex items-center justify-center text-sm shrink-0 transition-colors";
+                    if (lesHint) lesHint.classList.remove('hidden');
+                    if (lesDetails) lesDetails.classList.add('hidden');
+                    if (lesBadge) {
+                        lesBadge.className = "text-[11px] font-bold text-slate-500 bg-slate-100 px-2.5 py-0.5 rounded-full";
+                        lesBadge.innerText = "Tap to Activate";
+                    }
+                    if (lesPrice) lesPrice.className = "text-xs font-extrabold text-slate-400";
+                    if (lesLine) {
+                        lesLine.setAttribute("stroke", "#cbd5e1");
+                        lesLine.setAttribute("stroke-dasharray", "6,6");
+                    }
+                }
+            }
         }
 
         function togglePrintlistSku(isChecked) {
@@ -2366,36 +2467,14 @@
 
         function exportPrintlistExcel() {
             if (printlistSkus.length === 0) return;
-            
+
             let exportRows = printlistSkus.map(sku => ({ "SKU": normalizeSku(sku) }));
             let worksheet = XLSX.utils.json_to_sheet(exportRows);
             let workbook = XLSX.utils.book_new();
             XLSX.utils.book_append_sheet(workbook, worksheet, "Reprint List");
             XLSX.writeFile(workbook, `Reprint_Pop_List_${new Date().toISOString().slice(0, 10)}.xlsx`);
-            
+
             alertBox(`Successfully exported reprint list with ${printlistSkus.length} SKUs to Excel (.xlsx)!`, "Export Complete");
-        }
-
-        function selectPriceType(type) {
-            if (!activeLookupItem) return;
-            if (type === 'sell' && (activeLookupItem.sell === "N/A" || activeLookupItem.sell === "")) return;
-            if (type === 'edlp' && (activeLookupItem.edlp === "N/A" || activeLookupItem.edlp === "")) return;
-            
-            selectedPriceType = type;
-            performLookup(activeLookupItem.sku, false);
-        }
-
-        function parsePriceToNumber(val) {
-            if (typeof val === 'number') return val;
-            if (!val) return 0;
-            let clean = String(val).replace(/[^0-9.]/g, '');
-            let num = parseFloat(clean);
-            return isNaN(num) ? 0 : num;
-        }
-
-        function formatPrice(val) {
-            let num = parsePriceToNumber(val);
-            return `$${num.toFixed(2)}`;
         }
 
         function toggleCamera() {
@@ -2410,6 +2489,10 @@
             const container = document.getElementById('camera-container');
             container.classList.remove('hidden');
             isCameraActive = true;
+            scannerReadBuffer = [];
+
+            const statusEl = document.getElementById('camera-scan-status');
+            if (statusEl) statusEl.innerText = "Align SKU (Code 128) or UPC-A/EAN-13 within frame";
 
             Quagga.init({
                 inputStream: {
@@ -2417,12 +2500,23 @@
                     type: "LiveStream",
                     target: document.querySelector('#interactive'),
                     constraints: {
-                        facingMode: "environment"
+                        facingMode: "environment",
+                        width: { ideal: 1280 },
+                        height: { ideal: 720 },
+                        focusMode: "continuous"
                     },
                 },
+                locator: {
+                    patchSize: "medium",
+                    halfSample: true
+                },
+                numOfWorkers: navigator.hardwareConcurrency ? Math.min(4, navigator.hardwareConcurrency) : 2,
+                frequency: 15,
                 decoder: {
-                    readers: ["code_128_reader", "upc_reader", "ean_reader"]
-                }
+                    readers: ["code_128_reader", "upc_reader", "ean_reader"],
+                    multiple: false
+                },
+                locate: true
             }, function(err) {
                 if (err) {
                     console.error(err);
@@ -2441,41 +2535,49 @@
                 try {
                     Quagga.stop();
                     Quagga.offDetected(onBarcodeDetected);
-                } catch(e) {}
+                } catch (e) {}
             }
             isCameraActive = false;
+            scannerReadBuffer = [];
             document.getElementById('camera-container').classList.add('hidden');
         }
 
         function onBarcodeDetected(result) {
-            if (result && result.codeResult && result.codeResult.code) {
-                let resolved = resolveInputToSku(result.codeResult.code);
-                const input = document.getElementById('manual-sku-input');
-                input.value = "";
-                stopCamera();
+            if (!result || !result.codeResult || !result.codeResult.code) return;
+            if (!isBarcodeFrameConfident(result)) return;
 
-                if (resolved.error) {
-                    alertBox(resolved.error, "UPC Not Found", true);
-                    input.focus();
-                    return;
-                }
-
-                performLookup(resolved.sku, true, resolved.matchedUpc);
-                input.focus();
+            const rawCode = String(result.codeResult.code).trim();
+            scannerReadBuffer.push(rawCode);
+            if (scannerReadBuffer.length > REQUIRED_CONSENSUS_READS) {
+                scannerReadBuffer.shift();
             }
-        }
 
-        function toggleDiscountWidget() {
-            const chk = document.getElementById('chk-discount');
-            const useDiscount = chk.checked;
-            const finChk = document.getElementById('chk-financing');
-
-            if (useDiscount && finChk && finChk.checked && currentFinancingMonths > 6) {
-                chk.checked = false;
-                alertBox("24- and 36-month financing plans cannot be combined with a percentage discount. Switch to 6-month financing or uncheck financing first.", "Financing & Discount Rule", true);
+            const statusEl = document.getElementById('camera-scan-status');
+            const matches = scannerReadBuffer.filter(c => c === rawCode).length;
+            if (statusEl && matches < REQUIRED_CONSENSUS_READS) {
+                statusEl.innerText = `Verifying barcode (${matches}/${REQUIRED_CONSENSUS_READS})... Hold steady`;
                 return;
             }
 
+            scannerReadBuffer = [];
+            let resolved = resolveInputToSku(rawCode);
+            const input = document.getElementById('manual-sku-input');
+            if (input) input.value = "";
+            stopCamera();
+
+            if (resolved.error) {
+                alertBox(resolved.error, "UPC Not Found", true);
+                if (input) input.focus();
+                return;
+            }
+
+            performLookup(resolved.sku, true, resolved.matchedUpc);
+            if (input) input.focus();
+        }
+
+        function toggleDiscountWidget() {
+            const useDiscount = document.getElementById('chk-discount').checked;
+            const finChk = document.getElementById('chk-financing');
             const container = document.getElementById('discount-slider-container');
             if (useDiscount) {
                 container.classList.remove('hidden');
