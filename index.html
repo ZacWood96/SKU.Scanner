@@ -10,7 +10,7 @@
     <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
     <!-- SheetJS for Excel spreadsheet parsing & generation -->
     <script src="https://cdnjs.cloudflare.com/ajax/libs/xlsx/0.18.5/xlsx.full.min.js"></script>
-    <!-- QuaggaJS for Code 128 Auto barcode scanning -->
+    <!-- QuaggaJS for Code 128 & UPC barcode scanning -->
     <script src="https://cdnjs.cloudflare.com/ajax/libs/quagga/0.12.1/quagga.min.js"></script>
     <!-- jsPDF for professional PDF Quote generation -->
     <script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/jspdf.umd.min.js"></script>
@@ -136,7 +136,7 @@
                         <span class="absolute inset-y-0 left-0 pl-3.5 flex items-center pointer-events-none text-slate-400">
                             <i class="fa-solid fa-magnifying-glass"></i>
                         </span>
-                        <input type="number" pattern="[0-9]*" inputmode="numeric" id="manual-sku-input" onkeydown="handleManualKeydown(event)" placeholder="Type SKU Here" class="w-full pl-10 pr-4 py-3 bg-slate-50 border border-slate-200 rounded-xl text-base md:text-sm font-medium focus:outline-none focus:ring-2 focus:ring-rose-900/20 focus:border-rose-900 transition-all">
+                        <input type="number" pattern="[0-9]*" inputmode="numeric" id="manual-sku-input" onkeydown="handleManualKeydown(event)" placeholder="Type SKU or UPC Here" class="w-full pl-10 pr-4 py-3 bg-slate-50 border border-slate-200 rounded-xl text-base md:text-sm font-medium focus:outline-none focus:ring-2 focus:ring-rose-900/20 focus:border-rose-900 transition-all">
                     </div>
                     <button onclick="submitManualSku()" class="brand-red hover:opacity-95 text-white font-semibold px-4 sm:px-6 py-3 rounded-xl text-sm transition-all shadow-md shadow-rose-900/20 flex items-center space-x-2 shrink-0">
                         <span>Search</span>
@@ -152,7 +152,7 @@
                         <div class="w-3/4 h-24 border-2 border-dashed border-rose-400 rounded-lg animate-pulse"></div>
                     </div>
                     <div class="absolute bottom-3 z-20 bg-slate-900/80 backdrop-blur-md text-white text-xs px-3 py-1.5 rounded-lg">
-                        Align Code 128 Auto Barcode within frame
+                        Align SKU or UPC Barcode within frame
                     </div>
                 </div>
             </div>
@@ -177,14 +177,14 @@
                         </div>
                     </div>
 
-                    <!-- Dynamic SVG Connecting Spokes (Visible on md+ screens for true radial hub-and-spoke look) -->
+                    <!-- Dynamic SVG Connecting Spokes -->
                     <svg id="hub-spokes-svg" class="hidden md:block absolute inset-0 w-full h-full pointer-events-none z-0" preserveAspectRatio="none">
                         <line id="spoke-line-soundcare" x1="50%" y1="35%" x2="20%" y2="75%" stroke="#cbd5e1" stroke-width="3" stroke-dasharray="6,6" />
                         <line id="spoke-line-accessories" x1="50%" y1="35%" x2="50%" y2="78%" stroke="#cbd5e1" stroke-width="3" stroke-dasharray="6,6" />
                         <line id="spoke-line-lessons" x1="50%" y1="35%" x2="80%" y2="75%" stroke="#cbd5e1" stroke-width="3" stroke-dasharray="6,6" />
                     </svg>
 
-                    <!-- CENTER HUB BUBBLE (Largest Bubble: Searched Product + Discount Slider) -->
+                    <!-- CENTER HUB BUBBLE -->
                     <div class="relative z-10 max-w-xl mx-auto">
                         <div id="center-hub-bubble" class="bg-white border-4 border-rose-900 rounded-[2.25rem] p-5 sm:p-7 shadow-xl shadow-rose-900/10 transition-all">
                             <div class="flex flex-col items-center text-center">
@@ -245,15 +245,20 @@
 
                                 <div id="soundcare-inactive-hint" class="mt-3 text-center py-4 px-2 bg-slate-50 rounded-2xl border border-dashed border-slate-200">
                                     <p class="text-xs font-semibold text-slate-600">Tap bubble to add coverage</p>
-                                    <p class="text-[11px] text-slate-400 mt-0.5">2-Yr, 3-Yr, 5-Yr & IMA options</p>
+                                    <p class="text-[11px] text-slate-400 mt-0.5">2-Yr, 3-Yr & 5-Yr (New / Used)</p>
                                 </div>
 
                                 <div id="soundcare-term-container" class="hidden mt-3 pt-3 border-t border-slate-100 space-y-2" onclick="event.stopPropagation()">
-                                    <div class="grid grid-cols-2 gap-1.5">
+                                    <!-- New vs. Used Toggle Switch -->
+                                    <div class="flex items-center justify-between bg-slate-100 p-1 rounded-xl border border-slate-200">
+                                        <button type="button" id="btn-sc-condition-new" onclick="setSoundcareCondition('NEW')" class="flex-1 py-1 px-2 text-[11px] font-bold rounded-lg transition-all bg-white brand-red-text shadow-2xs">New</button>
+                                        <button type="button" id="btn-sc-condition-used" onclick="setSoundcareCondition('USED')" class="flex-1 py-1 px-2 text-[11px] font-bold rounded-lg transition-all text-slate-600 hover:text-slate-900">Used</button>
+                                    </div>
+                                    <!-- 2-Yr, 3-Yr, 5-Yr Term Selector -->
+                                    <div class="grid grid-cols-3 gap-1.5">
                                         <button type="button" id="btn-term-2" onclick="setSoundcareTerm(2)" class="py-1.5 px-2 text-[11px] font-bold rounded-xl border transition-all text-center">2-Yr Plan</button>
                                         <button type="button" id="btn-term-3" onclick="setSoundcareTerm(3)" class="py-1.5 px-2 text-[11px] font-bold rounded-xl border transition-all text-center">3-Yr Plan</button>
                                         <button type="button" id="btn-term-5" onclick="setSoundcareTerm(5)" class="py-1.5 px-2 text-[11px] font-bold rounded-xl border transition-all text-center">5-Yr Plan</button>
-                                        <button type="button" id="btn-term-ima" onclick="setSoundcareTerm('ima')" class="py-1.5 px-2 text-[11px] font-bold rounded-xl border transition-all text-center">2-Yr IMA</button>
                                     </div>
                                     <div id="soundcare-cost-preview" class="text-[11px] text-slate-700 font-semibold bg-rose-50/70 p-2 rounded-xl text-center"></div>
                                 </div>
@@ -433,7 +438,7 @@
                             <span class="absolute inset-y-0 left-0 pl-3.5 flex items-center pointer-events-none text-slate-400">
                                 <i class="fa-solid fa-barcode"></i>
                             </span>
-                            <input type="number" pattern="[0-9]*" inputmode="numeric" id="cycle-manual-sku-input" onkeydown="handleCycleManualKeydown(event)" placeholder="Type SKU to count" class="w-full pl-10 pr-4 py-3 bg-slate-50 border border-slate-200 rounded-xl text-base md:text-sm font-medium focus:outline-none focus:ring-2 focus:ring-rose-900/20 focus:border-rose-900 transition-all">
+                            <input type="number" pattern="[0-9]*" inputmode="numeric" id="cycle-manual-sku-input" onkeydown="handleCycleManualKeydown(event)" placeholder="Type SKU or UPC to count" class="w-full pl-10 pr-4 py-3 bg-slate-50 border border-slate-200 rounded-xl text-base md:text-sm font-medium focus:outline-none focus:ring-2 focus:ring-rose-900/20 focus:border-rose-900 transition-all">
                         </div>
                         <button onclick="submitCycleManualSku()" class="brand-red hover:opacity-95 text-white font-semibold px-4 sm:px-6 py-3 rounded-xl text-sm transition-all shadow-md shadow-rose-900/20 flex items-center space-x-2 shrink-0">
                             <span>Count</span>
@@ -701,6 +706,28 @@
                         </div>
                     </div>
 
+                    <!-- Ticket-Wide Discount Option -->
+                    <div class="bg-slate-50 border border-slate-200 rounded-xl p-3.5 space-y-2">
+                        <div class="flex items-center justify-between gap-2">
+                            <label class="flex items-center space-x-3 cursor-pointer select-none">
+                                <input type="checkbox" id="chk-ticket-discount" onchange="toggleTicketDiscountBox(this.checked)" class="w-4 h-4 text-rose-900 rounded border-slate-300 focus:ring-rose-900">
+                                <div>
+                                    <span class="font-semibold text-slate-800 block">Apply Ticket Discount (Item + Accessories)</span>
+                                    <span id="ticket-discount-subtext" class="text-[11px] text-slate-500">Replaces item-only discount; excludes SoundCare & Lessons</span>
+                                </div>
+                            </label>
+                            <span id="ticket-discount-val-label" class="text-xs font-extrabold brand-red-text bg-rose-100 px-2.5 py-1 rounded-full shrink-0">10%</span>
+                        </div>
+                        <div id="ticket-discount-slider-container" class="hidden pt-2 border-t border-slate-200">
+                            <div class="flex justify-between text-[11px] text-slate-500 mb-1">
+                                <span>5%</span>
+                                <span class="font-semibold text-slate-700">Slide to adjust % off item & accessories</span>
+                                <span>15%</span>
+                            </div>
+                            <input type="range" id="ticket-discount-range" min="5" max="15" step="1" value="10" oninput="onTicketDiscountSliderChange(this.value)" class="w-full accent-rose-900 cursor-pointer">
+                        </div>
+                    </div>
+
                     <!-- Recommended Accessories Section -->
                     <div class="border border-slate-200 rounded-xl p-3.5 space-y-3 bg-slate-50/50">
                         <h4 class="font-bold text-slate-700 uppercase tracking-wider text-[11px]">Recommended Accessories</h4>
@@ -738,7 +765,8 @@
     <img id="pdf-logo-img" src="data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAZAAAAB4CAMAAACt5V2FAAAABGdBTUEAALGPC/xhBQAAACBjSFJNAAB6JgAAgIQAAPoAAACA6AAAdTAAAOpgAAA6mAAAF3CculE8AAAAkVBMVEX////..." crossorigin="anonymous" class="hidden">
 
     <script>
-        let productDatabase = {}; // Key: SKU string, Value: { desc, sell, edlp }
+        let productDatabase = {}; 
+        let upcToSkuDatabase = {}; 
         let loadedFilesData = [];
         let currentTaxRate = 7.0;
         let exemptSoundcareTax = false; 
@@ -749,460 +777,105 @@
         let activeLookupItem = null; 
         let selectedPriceType = 'sell'; 
         
-        // Add-on states
         let currentDiscountPercent = 10;
-        let currentSoundcareTerm = 2; // 2, 3, 5, or 'ima'
-        let currentFinancingMonths = 6; // 6, 24, or 36
+        let currentTicketDiscountPercent = 10;
+        let currentSoundcareTerm = 2; 
+        let currentSoundcareCondition = 'NEW'; 
+        let currentFinancingMonths = 6; 
         const LESSONS_PROMO_PRICE = 99.00;
+        let soundcarePlansTable = []; 
 
-        // Shared Accessories State (Synchronized between Simple Quote Bubble & Complex Quote Modal)
-        let activeItemAccessories = []; // Array of { sku, name, price, checked, isCustom }
-
-        // Printlist state
+        let activeItemAccessories = []; 
         let printlistSkus = [];
 
-        // Cycle Count state variables
         let cycleInventoryData = []; 
         let rawCycleParsedRows = []; 
         let pendingCycleSku = null;
         let activeCycleCategoryFilter = 'ALL';
 
-        // Cloud Raw URLs for automated weekly pricing updates
         const cloudPricingUrls = [
             "https://raw.githubusercontent.com/ZacWood96/SKUScanner-Pricing-Files/main/PRIMARY_PRICE_FILE.xlsx",
             "https://raw.githubusercontent.com/ZacWood96/SKUScanner-Pricing-Files/main/SECONDARY_PRICE_FILE.xlsx"
         ];
 
-        // Cloud Raw URL for PDF Footer Promo Text JSON
-        // Expected JSON format: { "promoText": "Your promotional message here..." }
+        const cloudUpcUrl = "https://raw.githubusercontent.com/ZacWood96/SKUScanner-Pricing-Files/main/MA_UPCs.xlsx";
+        const cloudSoundcareUrl = "https://raw.githubusercontent.com/ZacWood96/SKUScanner-Pricing-Files/main/NEW_SoundCare_Cheat_Sheet.xlsx";
         const cloudPromoJsonUrl = "https://raw.githubusercontent.com/ZacWood96/SKUScanner-Pricing-Files/main/QUOTE_PROMO.json";
 
-        const FALLBACK_PROMO_TEXT = "Ask any of our associates about taking a free trial lesson with any of our professional instructors!\n\nSign up today to get $99 for your first month of private lessons!\n\nOther family members ready to join? Families who sign up more than one student get 10% off each student’s lessons!";
-        let cloudDefaultPromoText = FALLBACK_PROMO_TEXT;
-        let activePromoText = FALLBACK_PROMO_TEXT;
-
-        // US State Default Tax Rates & SoundCare Rules
-        const stateTaxDefaults = {
-            "AL": { rate: 9.0, exemptSc: false, vaTax: false },
-            "AK": { rate: 1.8, exemptSc: false, vaTax: false },
-            "AZ": { rate: 8.4, exemptSc: false, vaTax: false },
-            "AR": { rate: 9.5, exemptSc: false, vaTax: false },
-            "CA": { rate: 8.8, exemptSc: true, vaTax: false },
-            "CO": { rate: 7.8, exemptSc: true, vaTax: false },
-            "CT": { rate: 6.35, exemptSc: false, vaTax: false },
-            "DE": { rate: 0.0, exemptSc: false, vaTax: false },
-            "FL": { rate: 7.0, exemptSc: false, vaTax: false },
-            "GA": { rate: 7.0, exemptSc: true, vaTax: false },
-            "HI": { rate: 4.5, exemptSc: false, vaTax: false },
-            "ID": { rate: 6.0, exemptSc: false, vaTax: false },
-            "IL": { rate: 8.8, exemptSc: true, vaTax: false },
-            "IN": { rate: 7.0, exemptSc: true, vaTax: false },
-            "IA": { rate: 7.0, exemptSc: false, vaTax: false },
-            "KS": { rate: 8.7, exemptSc: false, vaTax: false },
-            "KY": { rate: 6.0, exemptSc: false, vaTax: false },
-            "LA": { rate: 9.5, exemptSc: false, vaTax: false },
-            "ME": { rate: 5.5, exemptSc: false, vaTax: false },
-            "MD": { rate: 6.0, exemptSc: true, vaTax: false },
-            "MA": { rate: 6.25, exemptSc: false, vaTax: false },
-            "MI": { rate: 6.0, exemptSc: false, vaTax: false },
-            "MN": { rate: 7.5, exemptSc: true, vaTax: false },
-            "MS": { rate: 7.0, exemptSc: false, vaTax: false },
-            "MO": { rate: 8.3, exemptSc: true, vaTax: false },
-            "MT": { rate: 0.0, exemptSc: false, vaTax: false },
-            "NE": { rate: 7.0, exemptSc: false, vaTax: false },
-            "NV": { rate: 8.3, exemptSc: false, vaTax: false },
-            "NH": { rate: 0.0, exemptSc: false, vaTax: false },
-            "NJ": { rate: 6.625, exemptSc: false, vaTax: false },
-            "NM": { rate: 7.6, exemptSc: false, vaTax: false },
-            "NY": { rate: 8.5, exemptSc: false, vaTax: false },
-            "NC": { rate: 7.0, exemptSc: true, vaTax: false },
-            "ND": { rate: 7.0, exemptSc: false, vaTax: false },
-            "OH": { rate: 7.25, exemptSc: false, vaTax: false },
-            "OK": { rate: 9.0, exemptSc: false, vaTax: false },
-            "OR": { rate: 0.0, exemptSc: false, vaTax: false },
-            "PA": { rate: 6.0, exemptSc: false, vaTax: false },
-            "RI": { rate: 7.0, exemptSc: false, vaTax: false },
-            "SC": { rate: 7.0, exemptSc: false, vaTax: false },
-            "SD": { rate: 6.2, exemptSc: false, vaTax: false },
-            "TN": { rate: 9.5, exemptSc: false, vaTax: false },
-            "TX": { rate: 8.25, exemptSc: true, vaTax: false },
-            "UT": { rate: 7.2, exemptSc: false, vaTax: false },
-            "VT": { rate: 6.3, exemptSc: false, vaTax: false },
-            "VA": { rate: 5.3, exemptSc: false, vaTax: true },
-            "WA": { rate: 9.4, exemptSc: false, vaTax: false },
-            "WV": { rate: 6.5, exemptSc: false, vaTax: false },
-            "WI": { rate: 5.5, exemptSc: false, vaTax: false },
-            "WY": { rate: 5.4, exemptSc: false, vaTax: false }
-        };
-
-        let startupBannerTimer = null;
-
-        function showStartupBanner(customText = null) {
-            const banner = document.getElementById('startup-settings-banner');
-            if (!banner) return;
-            if (customText) {
-                document.getElementById('startup-banner-text').innerHTML = customText;
-            }
-            banner.classList.remove('hidden');
-            if (startupBannerTimer) clearTimeout(startupBannerTimer);
-            startupBannerTimer = setTimeout(() => {
-                dismissStartupBanner();
-            }, 8000);
-        }
-
-        function dismissStartupBanner() {
-            const banner = document.getElementById('startup-settings-banner');
-            if (banner) banner.classList.add('hidden');
-            if (startupBannerTimer) {
-                clearTimeout(startupBannerTimer);
-                startupBannerTimer = null;
-            }
-        }
-
-        function applySettingsToUI(rate, exemptSc, vaTax) {
-            currentTaxRate = rate;
-            exemptSoundcareTax = exemptSc;
-            applyVaTax = vaTax;
-
-            const rateInput = document.getElementById('tax-rate-input');
-            const exemptChk = document.getElementById('chk-tax-coverage');
-            const vaChk = document.getElementById('chk-va-tax');
-
-            if (rateInput) rateInput.value = rate;
-            if (exemptChk) exemptChk.checked = exemptSc;
-            if (vaChk) vaChk.checked = vaTax;
-
-            recalculateTotals();
-        }
-
-        function saveUserSettingsOverride() {
-            try {
-                localStorage.setItem('skuScannerSettings', JSON.stringify({
-                    rate: currentTaxRate,
-                    exemptSc: exemptSoundcareTax,
-                    vaTax: applyVaTax
-                }));
-            } catch (e) {}
-        }
-
-        async function detectLocationDefaults(forceManual = false) {
-            const statusEl = document.getElementById('location-detect-status');
-            if (!forceManual) {
-                try {
-                    const savedRaw = localStorage.getItem('skuScannerSettings');
-                    if (savedRaw) {
-                        const saved = JSON.parse(savedRaw);
-                        if (saved && typeof saved.rate === 'number') {
-                            applySettingsToUI(saved.rate, !!saved.exemptSc, !!saved.vaTax);
-                            if (statusEl) statusEl.innerText = `Loaded saved store preferences (${saved.rate}% tax). Tap Auto-Detect to reset by GPS.`;
-                            showStartupBanner(`Loaded saved settings (${saved.rate}% tax). <button onclick="dismissStartupBanner(); switchTab('settings');" class="underline font-bold text-rose-300 hover:text-white ml-1">Review Settings</button>`);
-                            return;
-                        }
-                    }
-                } catch (e) {}
-            }
-
-            if (!("geolocation" in navigator)) {
-                if (statusEl) statusEl.innerText = "Browser geolocation unavailable; using standard defaults (7.0%).";
-                showStartupBanner();
-                return;
-            }
-
-            if (statusEl) statusEl.innerText = "Requesting device location to configure state tax & SoundCare rules...";
-
-            navigator.geolocation.getCurrentPosition(
-                async (position) => {
-                    try {
-                        const { latitude, longitude } = position.coords;
-                        const resp = await fetch(`https://api.bigdatacloud.net/data/reverse-geocode-client?latitude=${latitude}&longitude=${longitude}&localityLanguage=en`);
-                        const geo = await resp.json();
-                        const stateCode = (geo.principalSubdivisionCode || "").replace("US-", "").toUpperCase();
-                        const city = geo.city || geo.locality || "";
-
-                        if (stateCode && stateTaxDefaults[stateCode]) {
-                            const cfg = stateTaxDefaults[stateCode];
-                            applySettingsToUI(cfg.rate, cfg.exemptSc, cfg.vaTax);
-                            const locLabel = city ? `${city}, ${stateCode}` : stateCode;
-                            if (statusEl) statusEl.innerText = `Detected ${locLabel}: Applied ${cfg.rate}% default tax & ${stateCode} SoundCare rules.`;
-                            showStartupBanner(`Location detected (${locLabel}): Set to ${cfg.rate}% tax. <button onclick="dismissStartupBanner(); switchTab('settings');" class="underline font-bold text-rose-300 hover:text-white ml-1">Verify in Settings</button>`);
-                            if (forceManual) {
-                                alertBox(`Settings updated for ${locLabel} (${cfg.rate}% tax).`, "Location Applied");
-                            }
-                        } else {
-                            if (statusEl) statusEl.innerText = "Location detected outside mapped US defaults; please verify tax rate below.";
-                            showStartupBanner();
-                        }
-                    } catch (err) {
-                        console.error("Reverse geocode failed:", err);
-                        if (statusEl) statusEl.innerText = "Could not resolve state from coordinates; please verify tax settings manually.";
-                        showStartupBanner();
-                    }
-                },
-                (err) => {
-                    console.warn("Geolocation permission/error:", err);
-                    if (statusEl) statusEl.innerText = "Location permission declined or unavailable. Verify your local tax rate below.";
-                    showStartupBanner();
-                },
-                { timeout: 6000, maximumAge: 3600000 }
-            );
-        }
-
-        // Coverage Plan SKUs mapping table
-        const coverageSkusMap = {
-            2: { low: "1000101", mid: "1000102", high: "1000103" },
-            3: { low: "1000111", mid: "1000112", high: "1000113" },
-            5: { low: "1000121", mid: "1000122", high: "1000123" },
-            ima: "1000199"
-        };
-
-        // Keyword to Recommended Accessory SKUs mapping
         const defaultAccessoryKeywordRules = [
-            { keywords: ["keyboard", "piano"], skus: ["1154007", "0085684", "0188250"] },
-            { keywords: ["electric guitar"], skus: ["1490834", "1000730", "1543698"] },
-            { keywords: ["acoustic guitar"], skus: ["1403739", "1543698", "0228543"] },
-            { keywords: ["drum set", "drumset"], skus: ["0011311", "0030007", "0055988"] },
-            { keywords: ["violin", "viola"], skus: ["0217032", "1537476", "0194910"] },
-            { keywords: ["cello"], skus: ["1537584", "0194910", "1525140"] },
-            { keywords: ["flute"], skus: ["0164951", "0203529", "0187291"] },
-            { keywords: ["clarinet"], skus: ["1408323", "0203529", "1630449"] },
-            { keywords: ["saxophone"], skus: ["1408325", "0203529", "1630444"] },
-            { keywords: ["trumpet"], skus: ["0164979", "0203529", "0011059"] },
-            { keywords: ["trombone"], skus: ["0164978", "0203529", "0045137"] }
+            { id: "rule_keyboard", label: "Keyboard / Piano", keywords: ["keyboard", "piano"], skus: ["1154007", "0085684", "0188250"] },
+            { id: "rule_eguitar", label: "Electric Guitar", keywords: ["electric guitar"], skus: ["1490834", "1000730", "1543698"] },
+            { id: "rule_aguitar", label: "Acoustic Guitar", keywords: ["acoustic guitar"], skus: ["1403739", "1543698", "0228543"] },
+            { id: "rule_drums", label: "Drum Set", keywords: ["drum set", "drumset"], skus: ["0011311", "0030007", "0055988"] },
+            { id: "rule_violin", label: "Violin / Viola", keywords: ["violin", "viola"], skus: ["0217032", "1537476", "0194910"] },
+            { id: "rule_cello", label: "Cello", keywords: ["cello"], skus: ["1537584", "0194910", "1525140"] },
+            { id: "rule_flute", label: "Flute", keywords: ["flute"], skus: ["0164951", "0203529", "0187291"] },
+            { id: "rule_clarinet", label: "Clarinet", keywords: ["clarinet"], skus: ["1408323", "0203529", "1630449"] },
+            { id: "rule_sax", label: "Saxophone", keywords: ["saxophone"], skus: ["1408325", "0203529", "1630444"] },
+            { id: "rule_trumpet", label: "Trumpet", keywords: ["trumpet"], skus: ["0164979", "0203529", "0011059"] },
+            { id: "rule_trombone", label: "Trombone", keywords: ["trombone"], skus: ["0164978", "0203529", "0045137"] }
         ];
 
         let accessoryKeywordRules = JSON.parse(JSON.stringify(defaultAccessoryKeywordRules));
 
-        function loadSavedAccessoryRules() {
-            try {
-                const saved = localStorage.getItem('skuScannerAccessoryRules');
-                if (saved) {
-                    const parsed = JSON.parse(saved);
-                    if (Array.isArray(parsed) && parsed.length > 0) {
-                        accessoryKeywordRules = parsed;
-                        const statusEl = document.getElementById('acc-rules-status-text');
-                        if (statusEl) statusEl.innerText = "Loaded custom accessory recommendations from this device.";
-                    }
-                }
-            } catch (e) {
-                console.error("Failed to load saved accessory rules:", e);
-            }
-        }
+        const fallbackPromoText = "Ask any of our associates about taking a free trial lesson with any of our professional instructors!\n\nSign up today to get $99 for your first month of private lessons!\n\nOther family members ready to join? Families who sign up more than one student get 10% off each student’s lessons!";
+        let cloudDefaultPromoText = fallbackPromoText;
+        let activePromoText = fallbackPromoText;
 
-        function saveAccessoryRulesToStorage() {
-            try {
-                localStorage.setItem('skuScannerAccessoryRules', JSON.stringify(accessoryKeywordRules));
-                const statusEl = document.getElementById('acc-rules-status-text');
-                if (statusEl) statusEl.innerText = "Custom accessory recommendations saved to this device.";
-            } catch (e) {
-                console.error("Failed to save accessory rules:", e);
-            }
-        }
+        const STORAGE_KEYS = {
+            SETTINGS: 'ma_sku_scanner_settings_v1',
+            ACCESSORY_RULES: 'ma_sku_scanner_acc_rules_v1',
+            PROMO_TEXT: 'ma_sku_scanner_promo_text_v1'
+        };
 
-        function toggleAccessoryEditor() {
-            const panel = document.getElementById('accessory-editor-panel');
-            const chevron = document.getElementById('acc-editor-chevron');
-            const label = document.getElementById('acc-editor-toggle-label');
-            const isHidden = panel.classList.contains('hidden');
+        const stateTaxDefaults = {
+            "Alabama": { abbr: "AL", rate: 9.0, exemptSC: false, vaTax: false },
+            "Arizona": { abbr: "AZ", rate: 8.4, exemptSC: false, vaTax: false },
+            "Arkansas": { abbr: "AR", rate: 9.5, exemptSC: false, vaTax: false },
+            "California": { abbr: "CA", rate: 8.8, exemptSC: true, vaTax: false },
+            "Colorado": { abbr: "CO", rate: 7.8, exemptSC: true, vaTax: false },
+            "Connecticut": { abbr: "CT", rate: 6.4, exemptSC: false, vaTax: false },
+            "Delaware": { abbr: "DE", rate: 0.0, exemptSC: false, vaTax: false },
+            "District of Columbia": { abbr: "DC", rate: 6.0, exemptSC: false, vaTax: false },
+            "Florida": { abbr: "FL", rate: 7.0, exemptSC: false, vaTax: false },
+            "Georgia": { abbr: "GA", rate: 7.4, exemptSC: true, vaTax: false },
+            "Idaho": { abbr: "ID", rate: 6.0, exemptSC: false, vaTax: false },
+            "Illinois": { abbr: "IL", rate: 8.8, exemptSC: true, vaTax: false },
+            "Indiana": { abbr: "IN", rate: 7.0, exemptSC: true, vaTax: false },
+            "Iowa": { abbr: "IA", rate: 6.9, exemptSC: false, vaTax: false },
+            "Kansas": { abbr: "KS", rate: 8.7, exemptSC: false, vaTax: false },
+            "Kentucky": { abbr: "KY", rate: 6.0, exemptSC: false, vaTax: false },
+            "Louisiana": { abbr: "LA", rate: 9.6, exemptSC: false, vaTax: false },
+            "Maine": { abbr: "ME", rate: 5.5, exemptSC: false, vaTax: false },
+            "Maryland": { abbr: "MD", rate: 6.0, exemptSC: true, vaTax: false },
+            "Massachusetts": { abbr: "MA", rate: 6.3, exemptSC: false, vaTax: false },
+            "Michigan": { abbr: "MI", rate: 6.0, exemptSC: false, vaTax: false },
+            "Minnesota": { abbr: "MN", rate: 8.0, exemptSC: true, vaTax: false },
+            "Mississippi": { abbr: "MS", rate: 7.1, exemptSC: false, vaTax: false },
+            "Missouri": { abbr: "MO", rate: 8.4, exemptSC: true, vaTax: false },
+            "Nebraska": { abbr: "NE", rate: 7.0, exemptSC: false, vaTax: false },
+            "Nevada": { abbr: "NV", rate: 8.2, exemptSC: false, vaTax: false },
+            "New Hampshire": { abbr: "NH", rate: 0.0, exemptSC: false, vaTax: false },
+            "New Jersey": { abbr: "NJ", rate: 6.6, exemptSC: false, vaTax: false },
+            "New Mexico": { abbr: "NM", rate: 7.6, exemptSC: false, vaTax: false },
+            "New York": { abbr: "NY", rate: 8.5, exemptSC: false, vaTax: false },
+            "North Carolina": { abbr: "NC", rate: 7.0, exemptSC: true, vaTax: false },
+            "Ohio": { abbr: "OH", rate: 7.2, exemptSC: false, vaTax: false },
+            "Oklahoma": { abbr: "OK", rate: 9.0, exemptSC: false, vaTax: false },
+            "Oregon": { abbr: "OR", rate: 0.0, exemptSC: false, vaTax: false },
+            "Pennsylvania": { abbr: "PA", rate: 6.3, exemptSC: false, vaTax: false },
+            "Rhode Island": { abbr: "RI", rate: 7.0, exemptSC: false, vaTax: false },
+            "South Carolina": { abbr: "SC", rate: 7.5, exemptSC: false, vaTax: false },
+            "Tennessee": { abbr: "TN", rate: 9.5, exemptSC: false, vaTax: false },
+            "Texas": { abbr: "TX", rate: 8.2, exemptSC: true, vaTax: false },
+            "Utah": { abbr: "UT", rate: 7.2, exemptSC: false, vaTax: false },
+            "Vermont": { abbr: "VT", rate: 6.4, exemptSC: false, vaTax: false },
+            "Virginia": { abbr: "VA", rate: 5.8, exemptSC: false, vaTax: true },
+            "Washington": { abbr: "WA", rate: 9.4, exemptSC: false, vaTax: false },
+            "West Virginia": { abbr: "WV", rate: 6.6, exemptSC: false, vaTax: false },
+            "Wisconsin": { abbr: "WI", rate: 5.7, exemptSC: false, vaTax: false }
+        };
 
-            if (isHidden) {
-                renderAccessoryRulesEditor();
-                panel.classList.remove('hidden');
-                chevron.classList.add('rotate-180');
-                label.innerText = "Close Editor";
-            } else {
-                panel.classList.add('hidden');
-                chevron.classList.remove('rotate-180');
-                label.innerText = "Open Editor";
-            }
-        }
-
-        function renderAccessoryRulesEditor() {
-            const container = document.getElementById('accessory-rules-editor-list');
-            if (!container) return;
-            container.innerHTML = "";
-
-            accessoryKeywordRules.forEach((rule, ruleIdx) => {
-                let keywordsTitle = rule.keywords.map(k => k.charAt(0).toUpperCase() + k.slice(1)).join(" / ");
-                let skuBadgesHtml = "";
-
-                if (rule.skus.length === 0) {
-                    skuBadgesHtml = `<span class="text-[11px] text-slate-400 italic">No default SKUs assigned</span>`;
-                } else {
-                    rule.skus.forEach((rawSku, skuIdx) => {
-                        let normSku = normalizeSku(rawSku);
-                        let dbItem = productDatabase[normSku];
-                        let itemTitle = dbItem ? dbItem.desc : "Not in loaded price files";
-                        skuBadgesHtml += `
-                            <div class="inline-flex items-center space-x-1.5 bg-white border border-slate-200 rounded-lg px-2.5 py-1 text-[11px] shadow-2xs" title="${escapeHtml(itemTitle)}">
-                                <span class="font-mono font-bold text-slate-800">${normSku}</span>
-                                <span class="text-slate-500 max-w-[140px] truncate hidden sm:inline">(${escapeHtml(itemTitle)})</span>
-                                <button type="button" onclick="removeSkuFromAccessoryRule(${ruleIdx}, ${skuIdx})" class="text-slate-400 hover:text-rose-900 font-bold pl-1 leading-none">&times;</button>
-                            </div>
-                        `;
-                    });
-                }
-
-                container.innerHTML += `
-                    <div class="bg-slate-50 border border-slate-200 rounded-xl p-3 space-y-2">
-                        <div class="flex flex-wrap items-center justify-between gap-2">
-                            <div>
-                                <span class="text-xs font-bold text-slate-800">${escapeHtml(keywordsTitle)}</span>
-                                <span class="text-[10px] text-slate-400 ml-1.5">Keywords: ${escapeHtml(rule.keywords.join(", "))}</span>
-                            </div>
-                            <div class="flex items-center gap-1.5">
-                                <input type="number" pattern="[0-9]*" inputmode="numeric" id="rule-add-sku-${ruleIdx}" onkeydown="if(event.key==='Enter'){event.preventDefault(); addSkuToAccessoryRule(${ruleIdx});}" placeholder="Add SKU" class="w-28 px-2.5 py-1 bg-white border border-slate-200 rounded-lg text-base md:text-[11px] font-medium focus:outline-none focus:border-rose-900">
-                                <button type="button" onclick="addSkuToAccessoryRule(${ruleIdx})" class="brand-red hover:opacity-95 text-white font-semibold px-2.5 py-1 rounded-lg text-[11px] transition-all">Add</button>
-                            </div>
-                        </div>
-                        <div class="flex flex-wrap gap-1.5 pt-1">
-                            ${skuBadgesHtml}
-                        </div>
-                    </div>
-                `;
-            });
-        }
-
-        function addSkuToAccessoryRule(ruleIdx) {
-            const input = document.getElementById(`rule-add-sku-${ruleIdx}`);
-            if (!input) return;
-            const rawVal = input.value.trim();
-            input.value = "";
-            if (!rawVal) return;
-
-            let normSku = normalizeSku(rawVal);
-            let rule = accessoryKeywordRules[ruleIdx];
-            if (!rule) return;
-
-            if (rule.skus.some(s => normalizeSku(s) === normSku)) {
-                alertBox(`SKU ${normSku} is already in this keyword group.`, "Already Added", true);
-                return;
-            }
-
-            rule.skus.push(normSku);
-            saveAccessoryRulesToStorage();
-            renderAccessoryRulesEditor();
-
-            if (activeLookupItem) {
-                initializeRecommendedAccessoriesForItem(activeLookupItem.desc);
-                renderSimpleAccessoriesList();
-                updateBubbleVisualStates();
-                recalculateTotals();
-            }
-        }
-
-        function removeSkuFromAccessoryRule(ruleIdx, skuIdx) {
-            let rule = accessoryKeywordRules[ruleIdx];
-            if (!rule) return;
-            rule.skus.splice(skuIdx, 1);
-            saveAccessoryRulesToStorage();
-            renderAccessoryRulesEditor();
-
-            if (activeLookupItem) {
-                initializeRecommendedAccessoriesForItem(activeLookupItem.desc);
-                renderSimpleAccessoriesList();
-                updateBubbleVisualStates();
-                recalculateTotals();
-            }
-        }
-
-        function resetAccessoryRulesToDefault() {
-            accessoryKeywordRules = JSON.parse(JSON.stringify(defaultAccessoryKeywordRules));
-            try {
-                localStorage.removeItem('skuScannerAccessoryRules');
-            } catch (e) {}
-            const statusEl = document.getElementById('acc-rules-status-text');
-            if (statusEl) statusEl.innerText = "Reset to built-in accessory recommendations.";
-            renderAccessoryRulesEditor();
-
-            if (activeLookupItem) {
-                initializeRecommendedAccessoriesForItem(activeLookupItem.desc);
-                renderSimpleAccessoriesList();
-                updateBubbleVisualStates();
-                recalculateTotals();
-            }
-            alertBox("Accessory recommendations reset to factory defaults.", "Defaults Restored");
-        }
-
-        // PDF Footer Promo Text Cloud Fetch & Local Storage Overrides
-        async function fetchCloudPromoText() {
-            const statusEl = document.getElementById('promo-text-status');
-            const textarea = document.getElementById('pdf-promo-textarea');
-
-            try {
-                const resp = await fetch(cloudPromoJsonUrl, { cache: "no-store" });
-                if (resp.ok) {
-                    const data = await resp.json();
-                    if (data && typeof data.promoText === 'string' && data.promoText.trim() !== "") {
-                        cloudDefaultPromoText = data.promoText.trim();
-                    }
-                }
-            } catch (err) {
-                console.warn("Could not fetch cloud QUOTE_PROMO.json, using fallback default:", err);
-            }
-
-            let savedCustomPromo = null;
-            try {
-                savedCustomPromo = localStorage.getItem('skuScannerCustomPromoText');
-            } catch (e) {}
-
-            if (savedCustomPromo !== null && savedCustomPromo.trim() !== "") {
-                activePromoText = savedCustomPromo;
-                if (statusEl) statusEl.innerText = "Using your custom saved promo text override.";
-            } else {
-                activePromoText = cloudDefaultPromoText;
-                if (statusEl) statusEl.innerText = "Using default promo text from cloud repository.";
-            }
-
-            if (textarea) textarea.value = activePromoText;
-        }
-
-        function togglePromoEditor() {
-            const panel = document.getElementById('promo-editor-panel');
-            const chevron = document.getElementById('promo-editor-chevron');
-            const label = document.getElementById('promo-editor-toggle-label');
-            const isHidden = panel.classList.contains('hidden');
-
-            if (isHidden) {
-                const textarea = document.getElementById('pdf-promo-textarea');
-                if (textarea) textarea.value = activePromoText;
-                panel.classList.remove('hidden');
-                chevron.classList.add('rotate-180');
-                label.innerText = "Close Editor";
-            } else {
-                panel.classList.add('hidden');
-                chevron.classList.remove('rotate-180');
-                label.innerText = "Open Editor";
-            }
-        }
-
-        function saveCustomPromoText() {
-            const textarea = document.getElementById('pdf-promo-textarea');
-            if (!textarea) return;
-            const newText = textarea.value.trim();
-            activePromoText = newText || cloudDefaultPromoText;
-
-            try {
-                localStorage.setItem('skuScannerCustomPromoText', activePromoText);
-            } catch (e) {}
-
-            const statusEl = document.getElementById('promo-text-status');
-            if (statusEl) statusEl.innerText = "Custom promo text saved to this device.";
-            alertBox("Custom PDF quote footer text saved!", "Promo Text Saved");
-        }
-
-        function resetPromoTextToCloudDefault() {
-            try {
-                localStorage.removeItem('skuScannerCustomPromoText');
-            } catch (e) {}
-            activePromoText = cloudDefaultPromoText;
-            const textarea = document.getElementById('pdf-promo-textarea');
-            if (textarea) textarea.value = activePromoText;
-            const statusEl = document.getElementById('promo-text-status');
-            if (statusEl) statusEl.innerText = "Restored default promo text from cloud repository.";
-            alertBox("PDF quote footer text reset to cloud default.", "Reset Complete");
-        }
-
-        // 7-Digit SKU Normalization Helper
         function normalizeSku(val) {
             if (val === null || val === undefined) return "";
             let cleaned = String(val).replace(/[^0-9]/g, '');
@@ -1214,9 +887,599 @@
             return cleaned.padStart(7, '0');
         }
 
-        // Automatic Cloud Pricing Fetch on Startup
+        function resolveInputToSku(rawVal) {
+            const digitsOnly = String(rawVal ?? "").replace(/[^0-9]/g, '');
+            if (!digitsOnly) {
+                return { sku: String(rawVal ?? "").trim(), isUpc: false, matchedUpc: null, error: null };
+            }
+
+            if ([10, 12, 13, 14].includes(digitsOnly.length)) {
+                const candidateKeys = new Set([digitsOnly]);
+                if (digitsOnly.length === 10) {
+                    candidateKeys.add("00" + digitsOnly);
+                    candidateKeys.add("000" + digitsOnly);
+                    candidateKeys.add("0000" + digitsOnly);
+                } else if (digitsOnly.length === 12) {
+                    candidateKeys.add("0" + digitsOnly);
+                    candidateKeys.add("00" + digitsOnly);
+                } else if (digitsOnly.length === 13) {
+                    candidateKeys.add("0" + digitsOnly);
+                    if (digitsOnly.startsWith("0")) candidateKeys.add(digitsOnly.slice(1));
+                } else if (digitsOnly.length === 14) {
+                    if (digitsOnly.startsWith("0")) candidateKeys.add(digitsOnly.slice(1));
+                    if (digitsOnly.startsWith("00")) candidateKeys.add(digitsOnly.slice(2));
+                }
+
+                for (let key of candidateKeys) {
+                    if (upcToSkuDatabase[key]) {
+                        return { sku: upcToSkuDatabase[key], isUpc: true, matchedUpc: digitsOnly, error: null };
+                    }
+                }
+
+                return {
+                    sku: null,
+                    isUpc: true,
+                    matchedUpc: digitsOnly,
+                    error: `UPC ${digitsOnly} was not found in MA_UPCs.xlsx.`
+                };
+            }
+
+            return { sku: normalizeSku(digitsOnly), isUpc: false, matchedUpc: null, error: null };
+        }
+
+        function parseUpcRowsIntoDatabase(rows) {
+            if (!rows || rows.length === 0) return 0;
+            let keys = Object.keys(rows[0]);
+
+            let skuKey = keys.find(k => ['sku', 'variant number', 'item number', 'item'].includes(k.trim().toLowerCase()));
+            let upcKey = keys.find(k => ['upc', 'upc code', 'barcode', 'ean', 'gtin', 'upcs'].includes(k.trim().toLowerCase()));
+
+            if (!skuKey && keys.length >= 2) skuKey = keys[0];
+            if (!upcKey && keys.length >= 2) upcKey = keys[1];
+            if (!skuKey || !upcKey) return 0;
+
+            let mappedCount = 0;
+            rows.forEach(row => {
+                let rawSku = String(row[skuKey] ?? "").trim();
+                let rawUpc = String(row[upcKey] ?? "").replace(/[^0-9]/g, '');
+                if (!rawSku || !rawUpc) return;
+
+                let normalizedSku = normalizeSku(rawSku);
+                upcToSkuDatabase[rawUpc] = normalizedSku;
+
+                if (rawUpc.length === 12) {
+                    upcToSkuDatabase["0" + rawUpc] = normalizedSku;
+                    upcToSkuDatabase["00" + rawUpc] = normalizedSku;
+                } else if (rawUpc.length === 13 && rawUpc.startsWith("0")) {
+                    upcToSkuDatabase[rawUpc.slice(1)] = normalizedSku;
+                } else if (rawUpc.length === 14 && rawUpc.startsWith("00")) {
+                    upcToSkuDatabase[rawUpc.slice(2)] = normalizedSku;
+                }
+                mappedCount++;
+            });
+            return mappedCount;
+        }
+
+        function parseSoundcareRows(rows) {
+            if (!rows || rows.length === 0) return 0;
+            let keys = Object.keys(rows[0]);
+
+            let skuKey = keys.find(k => ['sku', 'variant number'].includes(k.trim().toLowerCase()));
+            let typeKey = keys.find(k => ['plan type', 'type', 'condition'].includes(k.trim().toLowerCase()));
+            let minKey = keys.find(k => ['min', 'min price', 'minimum'].includes(k.trim().toLowerCase()));
+            let maxKey = keys.find(k => ['max', 'max price', 'maximum'].includes(k.trim().toLowerCase()));
+            let lengthKey = keys.find(k => ['plan length', 'length', 'term', 'years'].includes(k.trim().toLowerCase()));
+            let priceKey = keys.find(k => ['plan price', 'price', 'cost'].includes(k.trim().toLowerCase()));
+            let descKey = keys.find(k => ['desc', 'description', 'plan description'].includes(k.trim().toLowerCase()));
+
+            if (!skuKey || !minKey || !maxKey || !lengthKey || !priceKey) return 0;
+
+            let parsed = [];
+            rows.forEach(row => {
+                let rawSku = String(row[skuKey] ?? "").trim();
+                if (!rawSku) return;
+
+                let rawType = typeKey ? String(row[typeKey] ?? "").trim().toUpperCase() : "NEW";
+                let descStr = descKey ? String(row[descKey] ?? "").trim() : "";
+                if (!rawType && descStr.toUpperCase().includes("USED")) {
+                    rawType = "USED";
+                }
+                let condition = rawType.includes("USED") ? "USED" : "NEW";
+
+                let minVal = parsePriceToNumber(row[minKey]);
+                let maxVal = parsePriceToNumber(row[maxKey]);
+                let planPrice = parsePriceToNumber(row[priceKey]);
+
+                let lengthStr = String(row[lengthKey] ?? "").trim();
+                let termMatch = lengthStr.match(/(\d+)/);
+                let termYears = termMatch ? parseInt(termMatch[1], 10) : 0;
+
+                if (termYears > 0 && planPrice > 0) {
+                    parsed.push({
+                        sku: normalizeSku(rawSku),
+                        condition: condition,
+                        min: minVal,
+                        max: maxVal,
+                        term: termYears,
+                        price: planPrice,
+                        desc: descStr
+                    });
+                }
+            });
+
+            if (parsed.length > 0) {
+                soundcarePlansTable = parsed;
+            }
+            return parsed.length;
+        }
+
+        function getSoundcarePlanDetails(originalPrice, term, condition = 'NEW') {
+            const targetCond = (condition || 'NEW').toUpperCase() === 'USED' ? 'USED' : 'NEW';
+            const targetTerm = parseInt(term, 10);
+
+            if (soundcarePlansTable.length > 0) {
+                const match = soundcarePlansTable.find(p =>
+                    p.condition === targetCond &&
+                    p.term === targetTerm &&
+                    originalPrice >= p.min &&
+                    originalPrice <= p.max
+                );
+                if (match) {
+                    return { sku: match.sku, price: match.price, desc: match.desc };
+                }
+                return { sku: "", price: 0, desc: "" };
+            }
+
+            let fallbackPrice = 0;
+            if (targetTerm === 2) {
+                if (originalPrice <= 29.99) fallbackPrice = 4.99;
+                else if (originalPrice <= 49.99) fallbackPrice = 8.99;
+                else if (originalPrice <= 74.99) fallbackPrice = 13.99;
+                else if (originalPrice <= 99.99) fallbackPrice = 18.99;
+                else if (originalPrice <= 149.99) fallbackPrice = 23.99;
+                else if (originalPrice <= 199.99) fallbackPrice = 28.99;
+                else if (originalPrice <= 249.99) fallbackPrice = 49.99;
+                else if (originalPrice <= 299.99) fallbackPrice = 59.99;
+                else if (originalPrice <= 399.99) fallbackPrice = 69.99;
+                else if (originalPrice <= 499.99) fallbackPrice = 79.99;
+                else if (originalPrice <= 599.99) fallbackPrice = 89.99;
+                else if (originalPrice <= 699.99) fallbackPrice = 99.99;
+                else if (originalPrice <= 799.99) fallbackPrice = 109.99;
+                else if (originalPrice <= 899.99) fallbackPrice = 119.99;
+                else if (originalPrice <= 999.99) fallbackPrice = 129.99;
+                else if (originalPrice <= 1199.99) fallbackPrice = 139.99;
+                else if (originalPrice <= 1499.99) fallbackPrice = 149.99;
+                else if (originalPrice <= 1999.99) fallbackPrice = 179.99;
+                else if (originalPrice <= 2999.99) fallbackPrice = 219.99;
+                else if (originalPrice <= 3999.99) fallbackPrice = 299.99;
+                else if (originalPrice <= 4999.99) fallbackPrice = 399.99;
+                else if (originalPrice <= 7499.99) fallbackPrice = 549.99;
+                else if (originalPrice <= 14999.99) fallbackPrice = 999.99;
+                else if (originalPrice <= 24999.99) fallbackPrice = 1499.99;
+                else if (originalPrice <= 37499.99) fallbackPrice = 1999.99;
+                else if (originalPrice <= 50000) fallbackPrice = 2799.99;
+            } else if (targetTerm === 3) {
+                if (originalPrice >= 200 && originalPrice <= 249.99) fallbackPrice = 59.99;
+                else if (originalPrice <= 299.99) fallbackPrice = 69.99;
+                else if (originalPrice <= 399.99) fallbackPrice = 79.99;
+                else if (originalPrice <= 499.99) fallbackPrice = 94.99;
+                else if (originalPrice <= 599.99) fallbackPrice = 109.99;
+                else if (originalPrice <= 699.99) fallbackPrice = 124.99;
+                else if (originalPrice <= 799.99) fallbackPrice = 139.99;
+                else if (originalPrice <= 899.99) fallbackPrice = 154.99;
+                else if (originalPrice <= 999.99) fallbackPrice = 169.99;
+                else if (originalPrice <= 1199.99) fallbackPrice = 184.99;
+                else if (originalPrice <= 1499.99) fallbackPrice = 199.99;
+                else if (originalPrice <= 1999.99) fallbackPrice = 249.99;
+                else if (originalPrice <= 2999.99) fallbackPrice = 349.99;
+                else if (originalPrice <= 3999.99) fallbackPrice = 449.99;
+                else if (originalPrice <= 4999.99) fallbackPrice = 549.99;
+                else if (originalPrice <= 7499.99) fallbackPrice = 749.99;
+                else if (originalPrice <= 14999.99) fallbackPrice = 1399.99;
+                else if (originalPrice <= 24999.99) fallbackPrice = 2499.99;
+                else if (originalPrice <= 37499.99) fallbackPrice = 3799.99;
+                else if (originalPrice <= 50000) fallbackPrice = 4999.99;
+            } else if (targetTerm === 5) {
+                if (originalPrice >= 200 && originalPrice <= 249.99) fallbackPrice = 79.99;
+                else if (originalPrice <= 299.99) fallbackPrice = 99.99;
+                else if (originalPrice <= 399.99) fallbackPrice = 119.99;
+                else if (originalPrice <= 499.99) fallbackPrice = 149.99;
+                else if (originalPrice <= 599.99) fallbackPrice = 179.99;
+                else if (originalPrice <= 699.99) fallbackPrice = 209.99;
+                else if (originalPrice <= 799.99) fallbackPrice = 239.99;
+                else if (originalPrice <= 899.99) fallbackPrice = 269.99;
+                else if (originalPrice <= 999.99) fallbackPrice = 299.99;
+                else if (originalPrice <= 1199.99) fallbackPrice = 339.99;
+                else if (originalPrice <= 1499.99) fallbackPrice = 389.99;
+                else if (originalPrice <= 1999.99) fallbackPrice = 489.99;
+                else if (originalPrice <= 2999.99) fallbackPrice = 689.99;
+                else if (originalPrice <= 3999.99) fallbackPrice = 949.99;
+                else if (originalPrice <= 4999.99) fallbackPrice = 1149.99;
+                else if (originalPrice <= 7499.99) fallbackPrice = 1599.99;
+                else if (originalPrice <= 75000) fallbackPrice = 1599.99;
+            }
+            return { sku: "", price: fallbackPrice, desc: "" };
+        }
+
+        function getRuleSkuCode(entry) {
+            if (typeof entry === 'object' && entry !== null) {
+                return normalizeSku(entry.sku);
+            }
+            return normalizeSku(entry);
+        }
+
+        function getAccessoryDisplayName(entry) {
+            const sku = getRuleSkuCode(entry);
+            if (typeof entry === 'object' && entry !== null && entry.customName && entry.customName.trim() !== "") {
+                return entry.customName.trim();
+            }
+            const dbItem = productDatabase[sku];
+            return dbItem ? dbItem.desc : `Accessory SKU ${sku}`;
+        }
+
+        let bannerAutoHideTimer = null;
+
+        function showStartupBanner(customText = null) {
+            const banner = document.getElementById('startup-settings-banner');
+            const bannerText = document.getElementById('startup-banner-text');
+            if (!banner) return;
+            if (customText && bannerText) {
+                bannerText.innerHTML = customText;
+            }
+            banner.classList.remove('hidden');
+            if (bannerAutoHideTimer) clearTimeout(bannerAutoHideTimer);
+            bannerAutoHideTimer = setTimeout(() => {
+                dismissStartupBanner();
+            }, 8500);
+        }
+
+        function dismissStartupBanner() {
+            const banner = document.getElementById('startup-settings-banner');
+            if (banner) banner.classList.add('hidden');
+            if (bannerAutoHideTimer) clearTimeout(bannerAutoHideTimer);
+        }
+
+        function applyTaxSettingsToUI(rate, exemptSC, vaTax) {
+            currentTaxRate = rate;
+            exemptSoundcareTax = exemptSC;
+            applyVaTax = vaTax;
+
+            const taxInput = document.getElementById('tax-rate-input');
+            const exemptChk = document.getElementById('chk-tax-coverage');
+            const vaChk = document.getElementById('chk-va-tax');
+
+            if (taxInput) taxInput.value = rate.toFixed(1);
+            if (exemptChk) exemptChk.checked = exemptSC;
+            if (vaChk) vaChk.checked = vaTax;
+        }
+
+        function saveUserSettingsOverride() {
+            try {
+                localStorage.setItem(STORAGE_KEYS.SETTINGS, JSON.stringify({
+                    rate: currentTaxRate,
+                    exemptSC: exemptSoundcareTax,
+                    vaTax: applyVaTax
+                }));
+            } catch (e) {}
+        }
+
+        function detectLocationDefaults(forceDetect = false) {
+            const statusEl = document.getElementById('location-detect-status');
+
+            if (!forceDetect) {
+                try {
+                    const saved = localStorage.getItem(STORAGE_KEYS.SETTINGS);
+                    if (saved) {
+                        const parsed = JSON.parse(saved);
+                        if (typeof parsed.rate === 'number') {
+                            applyTaxSettingsToUI(parsed.rate, !!parsed.exemptSC, !!parsed.vaTax);
+                            if (statusEl) {
+                                statusEl.innerText = `Using your saved device settings (${parsed.rate.toFixed(1)}% tax).`;
+                            }
+                            showStartupBanner();
+                            return;
+                        }
+                    }
+                } catch (e) {}
+            }
+
+            if (!navigator.geolocation) {
+                if (statusEl) statusEl.innerText = "Location detection is unavailable in this browser. Using default 7.0% rate.";
+                showStartupBanner();
+                return;
+            }
+
+            if (statusEl) statusEl.innerText = "Requesting device location to apply regional tax & SoundCare rules...";
+
+            navigator.geolocation.getCurrentPosition(
+                async function(pos) {
+                    try {
+                        const lat = pos.coords.latitude;
+                        const lon = pos.coords.longitude;
+                        const resp = await fetch(`https://api.bigdatacloud.net/data/reverse-geocode-client?latitude=${lat}&longitude=${lon}&localityLanguage=en`);
+                        if (!resp.ok) throw new Error("Geocode lookup failed");
+                        const geo = await resp.json();
+                        const stateName = geo.principalSubdivision || "";
+                        const stateCfg = stateTaxDefaults[stateName];
+
+                        if (stateCfg) {
+                            applyTaxSettingsToUI(stateCfg.rate, stateCfg.exemptSC, stateCfg.vaTax);
+                            if (forceDetect) saveUserSettingsOverride();
+                            recalculateTotals();
+                            if (statusEl) {
+                                statusEl.innerText = `Detected ${stateName} (${stateCfg.abbr}) — applied ${stateCfg.rate.toFixed(1)}% default tax & regional SoundCare rules.`;
+                            }
+                            showStartupBanner(`Detected <strong>${escapeHtml(stateName)}</strong> (${stateCfg.rate.toFixed(1)}% tax). Check <button onclick="dismissStartupBanner(); switchTab('settings');" class="underline font-bold text-rose-300 hover:text-white">Settings</button> to verify local city/county rates.`);
+                        } else {
+                            if (statusEl) statusEl.innerText = `Detected region (${stateName || "Unknown"}). Please confirm your tax rate below.`;
+                            showStartupBanner();
+                        }
+                    } catch (err) {
+                        console.warn("Reverse geocode error:", err);
+                        if (statusEl) statusEl.innerText = "Could not determine state from coordinates. Verify your tax settings below.";
+                        showStartupBanner();
+                    }
+                },
+                function(err) {
+                    console.warn("Geolocation permission/error:", err);
+                    if (statusEl) statusEl.innerText = "Location permission declined or unavailable. Verify your local tax rate below.";
+                    showStartupBanner();
+                },
+                { timeout: 6000, maximumAge: 3600000 }
+            );
+        }
+
+        function loadSavedAccessoryRules() {
+            try {
+                const saved = localStorage.getItem(STORAGE_KEYS.ACCESSORY_RULES);
+                if (saved) {
+                    const parsed = JSON.parse(saved);
+                    if (Array.isArray(parsed) && parsed.length > 0) {
+                        accessoryKeywordRules = parsed;
+                        const statusEl = document.getElementById('acc-rules-status-text');
+                        if (statusEl) statusEl.innerText = "Loaded your custom recommended accessories from this device.";
+                    }
+                }
+            } catch (e) {
+                console.warn("Failed to load saved accessory rules:", e);
+            }
+        }
+
+        function saveAccessoryRulesToStorage() {
+            try {
+                localStorage.setItem(STORAGE_KEYS.ACCESSORY_RULES, JSON.stringify(accessoryKeywordRules));
+                const statusEl = document.getElementById('acc-rules-status-text');
+                if (statusEl) statusEl.innerText = "Custom accessory defaults saved to this device.";
+            } catch (e) {
+                console.warn("Failed to save accessory rules:", e);
+            }
+        }
+
+        function toggleAccessoryEditor() {
+            const panel = document.getElementById('accessory-editor-panel');
+            const label = document.getElementById('acc-editor-toggle-label');
+            const chevron = document.getElementById('acc-editor-chevron');
+            const isHidden = panel.classList.contains('hidden');
+
+            if (isHidden) {
+                panel.classList.remove('hidden');
+                label.innerText = "Close Editor";
+                chevron.style.transform = "rotate(180deg)";
+                renderAccessoryRulesEditor();
+            } else {
+                panel.classList.add('hidden');
+                label.innerText = "Open Editor";
+                chevron.style.transform = "rotate(0deg)";
+            }
+        }
+
+        function renderAccessoryRulesEditor() {
+            const container = document.getElementById('accessory-rules-editor-list');
+            if (!container) return;
+            container.innerHTML = "";
+
+            accessoryKeywordRules.forEach((rule, ruleIdx) => {
+                let skuChipsHtml = "";
+                if (!rule.skus || rule.skus.length === 0) {
+                    skuChipsHtml = `<span class="text-[11px] text-slate-400 italic">No default SKUs assigned.</span>`;
+                } else {
+                    rule.skus.forEach((entry, skuIdx) => {
+                        let normSku = getRuleSkuCode(entry);
+                        let currentName = getAccessoryDisplayName(entry);
+                        let dbItem = productDatabase[normSku];
+                        let priceTag = dbItem ? formatPrice(dbItem.sell !== "N/A" && dbItem.sell !== "" ? dbItem.sell : dbItem.edlp) : "";
+                        skuChipsHtml += `
+                            <div class="flex items-center justify-between gap-2 bg-white border border-slate-200 rounded-xl p-2 text-[11px]">
+                                <div class="flex flex-col sm:flex-row sm:items-center gap-1.5 flex-1 min-w-0">
+                                    <span class="font-mono font-bold brand-red-text shrink-0">${normSku}</span>
+                                    <input type="text" value="${escapeHtml(currentName)}" onchange="updateRuleSkuDisplayName(${ruleIdx}, ${skuIdx}, this.value)" title="Edit display name for this recommended accessory" placeholder="Display name..." class="w-full px-2 py-1 bg-slate-50 border border-slate-200 rounded-lg text-base md:text-[11px] font-medium text-slate-800 focus:outline-none focus:border-rose-900">
+                                    ${priceTag ? `<span class="text-[10px] font-semibold text-slate-400 shrink-0">${priceTag}</span>` : ''}
+                                </div>
+                                <button type="button" onclick="removeSkuFromRule(${ruleIdx}, ${skuIdx})" title="Remove SKU" class="text-slate-400 hover:text-rose-800 font-bold text-sm leading-none px-1.5 shrink-0">&times;</button>
+                            </div>
+                        `;
+                    });
+                }
+
+                container.innerHTML += `
+                    <div class="bg-slate-50/80 border border-slate-200 rounded-xl p-3 space-y-2">
+                        <div class="flex flex-wrap items-center justify-between gap-2">
+                            <div>
+                                <span class="text-xs font-bold text-slate-800">${escapeHtml(rule.label)}</span>
+                                <span class="ml-1.5 text-[10px] text-slate-500">Keywords: ${rule.keywords.map(k => `"${escapeHtml(k)}"`).join(', ')}</span>
+                            </div>
+                            <div class="flex items-center gap-1.5">
+                                <input type="number" pattern="[0-9]*" inputmode="numeric" id="rule-add-input-${ruleIdx}" onkeydown="if(event.key==='Enter'){event.preventDefault(); addSkuToRule(${ruleIdx});}" placeholder="Add SKU..." class="w-28 px-2.5 py-1 bg-white border border-slate-200 rounded-lg text-base md:text-[11px] font-medium focus:outline-none focus:border-rose-900">
+                                <button type="button" onclick="addSkuToRule(${ruleIdx})" class="bg-slate-900 hover:bg-slate-800 text-white font-semibold px-2.5 py-1 rounded-lg text-[11px] transition-all">Add</button>
+                            </div>
+                        </div>
+                        <div class="space-y-1.5">
+                            ${skuChipsHtml}
+                        </div>
+                    </div>
+                `;
+            });
+        }
+
+        function addSkuToRule(ruleIdx) {
+            const input = document.getElementById(`rule-add-input-${ruleIdx}`);
+            if (!input) return;
+            const rawVal = input.value.trim();
+            input.value = "";
+            if (!rawVal) return;
+
+            const resolved = resolveInputToSku(rawVal);
+            if (resolved.error) {
+                alertBox(resolved.error, "UPC Not Found", true);
+                return;
+            }
+            const cleanSku = resolved.sku;
+            const rule = accessoryKeywordRules[ruleIdx];
+            if (!rule) return;
+
+            if (rule.skus.some(s => getRuleSkuCode(s) === cleanSku)) {
+                alertBox(`SKU ${cleanSku} is already in ${rule.label}.`, "Duplicate SKU", true);
+                return;
+            }
+
+            rule.skus.push(cleanSku);
+            saveAccessoryRulesToStorage();
+            renderAccessoryRulesEditor();
+            if (activeLookupItem) {
+                initializeRecommendedAccessoriesForItem(activeLookupItem.desc);
+                renderSimpleAccessoriesList();
+                recalculateTotals();
+            }
+        }
+
+        function updateRuleSkuDisplayName(ruleIdx, skuIdx, newName) {
+            const rule = accessoryKeywordRules[ruleIdx];
+            if (!rule || rule.skus[skuIdx] === undefined) return;
+
+            const existingEntry = rule.skus[skuIdx];
+            const skuCode = getRuleSkuCode(existingEntry);
+            const trimmed = String(newName ?? "").trim();
+
+            if (trimmed === "") {
+                rule.skus[skuIdx] = skuCode;
+            } else {
+                rule.skus[skuIdx] = { sku: skuCode, customName: trimmed };
+            }
+
+            saveAccessoryRulesToStorage();
+            if (activeLookupItem) {
+                initializeRecommendedAccessoriesForItem(activeLookupItem.desc);
+                renderSimpleAccessoriesList();
+                recalculateTotals();
+            }
+        }
+
+        function removeSkuFromRule(ruleIdx, skuIdx) {
+            const rule = accessoryKeywordRules[ruleIdx];
+            if (!rule) return;
+            rule.skus.splice(skuIdx, 1);
+            saveAccessoryRulesToStorage();
+            renderAccessoryRulesEditor();
+            if (activeLookupItem) {
+                initializeRecommendedAccessoriesForItem(activeLookupItem.desc);
+                renderSimpleAccessoriesList();
+                recalculateTotals();
+            }
+        }
+
+        function resetAccessoryRulesToDefault() {
+            accessoryKeywordRules = JSON.parse(JSON.stringify(defaultAccessoryKeywordRules));
+            try {
+                localStorage.removeItem(STORAGE_KEYS.ACCESSORY_RULES);
+            } catch (e) {}
+            const statusEl = document.getElementById('acc-rules-status-text');
+            if (statusEl) statusEl.innerText = "Reset to built-in accessory recommendations.";
+            renderAccessoryRulesEditor();
+            if (activeLookupItem) {
+                initializeRecommendedAccessoriesForItem(activeLookupItem.desc);
+                renderSimpleAccessoriesList();
+                recalculateTotals();
+            }
+            alertBox("Recommended accessories restored to defaults.", "Defaults Restored");
+        }
+
+        async function fetchCloudPromoText() {
+            let savedUserPromo = null;
+            try {
+                savedUserPromo = localStorage.getItem(STORAGE_KEYS.PROMO_TEXT);
+            } catch (e) {}
+
+            try {
+                const resp = await fetch(cloudPromoJsonUrl);
+                if (resp.ok) {
+                    const data = await resp.json();
+                    if (data && typeof data.promoText === 'string' && data.promoText.trim() !== "") {
+                        cloudDefaultPromoText = data.promoText;
+                    }
+                }
+            } catch (e) {
+                console.warn("Cloud promo JSON not reachable yet, using built-in default:", e);
+            }
+
+            const statusEl = document.getElementById('promo-text-status');
+            if (savedUserPromo !== null && savedUserPromo.trim() !== "") {
+                activePromoText = savedUserPromo;
+                if (statusEl) statusEl.innerText = "Using your custom saved promo text on this device.";
+            } else {
+                activePromoText = cloudDefaultPromoText;
+                if (statusEl) statusEl.innerText = "Synced with cloud default promo text.";
+            }
+
+            const textarea = document.getElementById('pdf-promo-textarea');
+            if (textarea) textarea.value = activePromoText;
+        }
+
+        function togglePromoEditor() {
+            const panel = document.getElementById('promo-editor-panel');
+            const label = document.getElementById('promo-editor-toggle-label');
+            const chevron = document.getElementById('promo-editor-chevron');
+            const isHidden = panel.classList.contains('hidden');
+
+            if (isHidden) {
+                panel.classList.remove('hidden');
+                label.innerText = "Close Editor";
+                chevron.style.transform = "rotate(180deg)";
+                const textarea = document.getElementById('pdf-promo-textarea');
+                if (textarea) textarea.value = activePromoText;
+            } else {
+                panel.classList.add('hidden');
+                label.innerText = "Open Editor";
+                chevron.style.transform = "rotate(0deg)";
+            }
+        }
+
+        function saveCustomPromoText() {
+            const textarea = document.getElementById('pdf-promo-textarea');
+            if (!textarea) return;
+            activePromoText = textarea.value;
+            try {
+                localStorage.setItem(STORAGE_KEYS.PROMO_TEXT, activePromoText);
+            } catch (e) {}
+            const statusEl = document.getElementById('promo-text-status');
+            if (statusEl) statusEl.innerText = "Custom promo text saved to this device.";
+            alertBox("PDF quote footer promotional text saved!", "Promo Text Saved");
+        }
+
+        function resetPromoTextToCloudDefault() {
+            activePromoText = cloudDefaultPromoText;
+            try {
+                localStorage.removeItem(STORAGE_KEYS.PROMO_TEXT);
+            } catch (e) {}
+            const textarea = document.getElementById('pdf-promo-textarea');
+            if (textarea) textarea.value = activePromoText;
+            const statusEl = document.getElementById('promo-text-status');
+            if (statusEl) statusEl.innerText = "Reset to cloud default promo text.";
+            alertBox("PDF quote footer text reset to cloud default.", "Reset Complete");
+        }
+
         async function fetchGitHubPrices() {
             let successCount = 0;
+            loadedFilesData = [];
             for (let url of cloudPricingUrls) {
                 try {
                     let response = await fetch(url);
@@ -1235,6 +1498,38 @@
                 } catch (err) {
                     console.error("Cloud fetch error for URL:", url, err);
                 }
+            }
+
+            try {
+                let upcResp = await fetch(cloudUpcUrl);
+                if (upcResp.ok) {
+                    let upcBuffer = await upcResp.arrayBuffer();
+                    let upcWorkbook = XLSX.read(new Uint8Array(upcBuffer), { type: 'array' });
+                    let upcSheet = upcWorkbook.Sheets[upcWorkbook.SheetNames[0]];
+                    let upcRows = XLSX.utils.sheet_to_json(upcSheet, { defval: "" });
+                    let mappedUpcs = parseUpcRowsIntoDatabase(upcRows);
+                    if (mappedUpcs > 0) {
+                        loadedFilesData.push({ name: `Cloud: MA_UPCs.xlsx (${mappedUpcs} UPCs)`, count: upcRows.length });
+                    }
+                }
+            } catch (err) {
+                console.error("Cloud fetch error for MA_UPCs.xlsx:", err);
+            }
+
+            try {
+                let scResp = await fetch(cloudSoundcareUrl);
+                if (scResp.ok) {
+                    let scBuffer = await scResp.arrayBuffer();
+                    let scWorkbook = XLSX.read(new Uint8Array(scBuffer), { type: 'array' });
+                    let scSheet = scWorkbook.Sheets[scWorkbook.SheetNames[0]];
+                    let scRows = XLSX.utils.sheet_to_json(scSheet, { defval: "" });
+                    let parsedScCount = parseSoundcareRows(scRows);
+                    if (parsedScCount > 0) {
+                        loadedFilesData.push({ name: `Cloud: NEW_SoundCare_Cheat_Sheet.xlsx (${parsedScCount} Plans)`, count: scRows.length });
+                    }
+                }
+            } catch (err) {
+                console.error("Cloud fetch error for NEW_SoundCare_Cheat_Sheet.xlsx:", err);
             }
 
             if (successCount > 0) {
@@ -1330,16 +1625,6 @@
             recalculateTotals();
         }
 
-        function updateVaTaxSetting(isChecked) {
-            applyVaTax = isChecked;
-            if (isChecked && exemptSoundcareTax) {
-                exemptSoundcareTax = false;
-                document.getElementById('chk-tax-coverage').checked = false;
-            }
-            recalculateTotals();
-        }
-
-        // Price Tag Database Parsing Logic
         function handleFileSelect(event) {
             const files = event.target.files;
             if (!files || files.length === 0) return;
@@ -1354,8 +1639,16 @@
                         const worksheet = workbook.Sheets[firstSheetName];
                         const jsonRows = XLSX.utils.sheet_to_json(worksheet, { defval: "" });
 
-                        parseRowsIntoDatabase(jsonRows);
-                        loadedFilesData.push({ name: file.name, count: jsonRows.length });
+                        if (file.name.toLowerCase().includes('upc')) {
+                            let mapped = parseUpcRowsIntoDatabase(jsonRows);
+                            loadedFilesData.push({ name: `${file.name} (${mapped} UPCs)`, count: jsonRows.length });
+                        } else if (file.name.toLowerCase().includes('soundcare')) {
+                            let parsedPlans = parseSoundcareRows(jsonRows);
+                            loadedFilesData.push({ name: `${file.name} (${parsedPlans} Plans)`, count: jsonRows.length });
+                        } else {
+                            parseRowsIntoDatabase(jsonRows);
+                            loadedFilesData.push({ name: file.name, count: jsonRows.length });
+                        }
                         finalizeDatabaseLoad();
                     } catch (err) {
                         console.error(err);
@@ -1411,7 +1704,9 @@
             });
 
             const totalSkus = Object.keys(productDatabase).length;
-            document.getElementById('db-status-text').innerText = `${totalSkus} price SKUs loaded from cloud & memory.`;
+            const totalUpcs = Object.keys(upcToSkuDatabase).length;
+            const upcSummary = totalUpcs > 0 ? ` & UPC lookup table active` : ``;
+            document.getElementById('db-status-text').innerText = `${totalSkus} price SKUs loaded from cloud & memory${upcSummary}.`;
             document.getElementById('scanner-db-status').className = "bg-emerald-50 border border-emerald-200 rounded-xl p-4 text-xs text-emerald-800 flex items-center justify-between";
             document.getElementById('scanner-db-status').querySelector('i').className = "fa-solid fa-circle-check text-emerald-600 text-sm";
 
@@ -1420,7 +1715,6 @@
             }
         }
 
-        // Cycle Count Spreadsheet & Optimization Logic
         function handleCycleFileSelect(event) {
             const file = event.target.files[0];
             if (!file) return;
@@ -1542,8 +1836,14 @@
             const rawVal = input.value.trim();
             input.value = "";
             if (!rawVal) return;
-            let sku = normalizeSku(rawVal);
-            processScannedCycleSku(sku);
+
+            let resolved = resolveInputToSku(rawVal);
+            if (resolved.error) {
+                alertBox(resolved.error, "UPC Not Found", true);
+                input.focus();
+                return;
+            }
+            processScannedCycleSku(resolved.sku);
         }
 
         function toggleCycleCamera() {
@@ -1573,12 +1873,12 @@
                     },
                 },
                 decoder: {
-                    readers: ["code_128_reader"]
+                    readers: ["code_128_reader", "upc_reader", "ean_reader"]
                 }
             }, function(err) {
                 if (err) {
                     console.error(err);
-                    alertBox("Unable to access camera or initialize Code 128 reader.", "Camera Error", true);
+                    alertBox("Unable to access camera or initialize barcode reader.", "Camera Error", true);
                     stopCycleCamera();
                     return;
                 }
@@ -1602,10 +1902,14 @@
 
         function onCycleBarcodeDetected(result) {
             if (result && result.codeResult && result.codeResult.code) {
-                let code = normalizeSku(result.codeResult.code);
-                document.getElementById('cycle-manual-sku-input').value = code;
+                let resolved = resolveInputToSku(result.codeResult.code);
                 stopCycleCamera();
-                processScannedCycleSku(code);
+                if (resolved.error) {
+                    alertBox(resolved.error, "UPC Not Found", true);
+                    return;
+                }
+                document.getElementById('cycle-manual-sku-input').value = resolved.sku;
+                processScannedCycleSku(resolved.sku);
             }
         }
 
@@ -1687,7 +1991,6 @@
             return String(text).replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/"/g, "&quot;").replace(/'/g, "&#039;");
         }
 
-        // Manual SKU & Lookup
         function handleManualKeydown(e) {
             if (e.key === 'Enter') {
                 submitManualSku();
@@ -1698,13 +2001,20 @@
             const input = document.getElementById('manual-sku-input');
             const rawVal = input.value.trim();
             if (!rawVal) {
-                alertBox("Please enter a numeric SKU to search.", "Input Required", true);
+                alertBox("Please enter a SKU or UPC to search.", "Input Required", true);
                 input.focus();
                 return;
             }
-            let sku = normalizeSku(rawVal);
             input.value = "";
-            performLookup(sku, true);
+
+            let resolved = resolveInputToSku(rawVal);
+            if (resolved.error) {
+                alertBox(resolved.error, "UPC Not Found", true);
+                input.focus();
+                return;
+            }
+
+            performLookup(resolved.sku, true, resolved.matchedUpc);
             input.focus();
         }
 
@@ -1712,20 +2022,20 @@
             activeItemAccessories = [];
             if (!desc) return;
             let descLower = desc.toLowerCase();
-            let matchedSkus = [];
+            let matchedEntries = [];
 
             for (let rule of accessoryKeywordRules) {
                 let matchFound = rule.keywords.some(kw => descLower.includes(kw.toLowerCase()));
                 if (matchFound) {
-                    matchedSkus = rule.skus;
+                    matchedEntries = rule.skus;
                     break;
                 }
             }
 
-            matchedSkus.forEach(accSku => {
-                let normalizedAccSku = normalizeSku(accSku);
+            matchedEntries.forEach(entry => {
+                let normalizedAccSku = getRuleSkuCode(entry);
                 let accItem = productDatabase[normalizedAccSku];
-                let accName = accItem ? accItem.desc : `Accessory SKU ${normalizedAccSku}`;
+                let accName = getAccessoryDisplayName(entry);
                 let accPrice = accItem ? parsePriceToNumber(accItem.sell !== "N/A" && accItem.sell !== "" ? accItem.sell : accItem.edlp) : 0.00;
 
                 activeItemAccessories.push({
@@ -1738,7 +2048,7 @@
             });
         }
 
-        function performLookup(sku, resetAddons = true) {
+        function performLookup(sku, resetAddons = true, matchedUpc = null) {
             const cleanSku = normalizeSku(sku);
             
             if (Object.keys(productDatabase).length === 0) {
@@ -1766,7 +2076,7 @@
 
             if (item) {
                 activeLookupItem = { sku: cleanSku, ...item };
-                document.getElementById('res-sku-label').innerText = `SKU MATCH FOUND`;
+                document.getElementById('res-sku-label').innerText = matchedUpc ? `UPC MATCH → SKU` : `SKU MATCH FOUND`;
                 document.getElementById('res-desc').innerText = item.desc;
 
                 if (resetAddons) {
@@ -1829,7 +2139,6 @@
                     spokesSvg.classList.remove('hidden');
 
                     if (resetAddons) {
-                        // Reset all spoke bubbles to greyed-out inactive state on fresh SKU scan
                         document.getElementById('chk-discount').checked = false;
                         document.getElementById('discount-slider-container').classList.add('hidden');
                         
@@ -1843,6 +2152,7 @@
                         document.getElementById('discount-range').value = 10;
                         document.getElementById('discount-val-label').innerText = '10%';
                         currentSoundcareTerm = 2;
+                        currentSoundcareCondition = 'NEW';
                         currentFinancingMonths = 6;
                     }
 
@@ -1865,7 +2175,6 @@
             }
         }
 
-        // Hub & Spoke Bubble Toggling & Visual State Management
         function handleBubbleCardClick(event, type) {
             if (type === 'soundcare') {
                 const chk = document.getElementById('chk-soundcare');
@@ -1887,7 +2196,6 @@
             const accActive = document.getElementById('chk-accessories').checked;
             const lesActive = document.getElementById('chk-lessons').checked;
 
-            // 1. SoundCare Bubble & Spoke
             const scBubble = document.getElementById('bubble-soundcare');
             const scIcon = document.getElementById('icon-soundcare');
             const scSpoke = document.getElementById('spoke-line-soundcare');
@@ -1897,7 +2205,8 @@
                 document.getElementById('soundcare-inactive-hint').classList.add('hidden');
                 document.getElementById('soundcare-term-container').classList.remove('hidden');
                 document.getElementById('soundcare-badge').className = "text-[11px] font-bold brand-red-text bg-rose-100 px-2.5 py-0.5 rounded-full";
-                document.getElementById('soundcare-badge').innerText = `Active (${currentSoundcareTerm === 'ima' ? 'IMA' : currentSoundcareTerm + '-Yr'})`;
+                const condLabel = currentSoundcareCondition === 'USED' ? 'Used' : 'New';
+                document.getElementById('soundcare-badge').innerText = `${condLabel} • ${currentSoundcareTerm}-Yr`;
                 if (scSpoke) { scSpoke.setAttribute('stroke', '#8B2500'); scSpoke.removeAttribute('stroke-dasharray'); }
             } else {
                 scBubble.className = "spoke-bubble spoke-bubble-inactive cursor-pointer bg-white border-2 border-slate-300 rounded-[2rem] p-4 sm:p-5 shadow-sm flex flex-col justify-between select-none";
@@ -1909,17 +2218,9 @@
                 if (scSpoke) { scSpoke.setAttribute('stroke', '#cbd5e1'); scSpoke.setAttribute('stroke-dasharray', '6,6'); }
             }
 
-            // 2. Accessories Bubble & Spoke
             const accBubble = document.getElementById('bubble-accessories');
             const accIcon = document.getElementById('icon-accessories');
             const accSpoke = document.getElementById('spoke-line-accessories');
-            const previewCountEl = document.getElementById('accessories-preview-count');
-            if (previewCountEl) {
-                previewCountEl.innerText = activeItemAccessories.length > 0 
-                    ? `${activeItemAccessories.length} recommended item${activeItemAccessories.length === 1 ? '' : 's'} ready`
-                    : "Add accessories by SKU";
-            }
-
             if (accActive) {
                 accBubble.className = "spoke-bubble spoke-bubble-active cursor-pointer bg-white border-2 border-rose-900 rounded-[2rem] p-4 sm:p-5 shadow-lg shadow-rose-900/10 flex flex-col justify-between select-none ring-2 ring-rose-900/15";
                 accIcon.className = "w-9 h-9 rounded-full brand-red text-white flex items-center justify-center text-sm shrink-0 transition-colors";
@@ -1927,7 +2228,7 @@
                 document.getElementById('simple-accessories-container').classList.remove('hidden');
                 let selectedCount = activeItemAccessories.filter(a => a.checked).length;
                 document.getElementById('accessories-badge').className = "text-[11px] font-bold brand-red-text bg-rose-100 px-2.5 py-0.5 rounded-full";
-                document.getElementById('accessories-badge').innerText = `Active (${selectedCount} Selected)`;
+                document.getElementById('accessories-badge').innerText = `Active (${selectedCount} item${selectedCount === 1 ? '' : 's'})`;
                 if (accSpoke) { accSpoke.setAttribute('stroke', '#8B2500'); accSpoke.removeAttribute('stroke-dasharray'); }
             } else {
                 accBubble.className = "spoke-bubble spoke-bubble-inactive cursor-pointer bg-white border-2 border-slate-300 rounded-[2rem] p-4 sm:p-5 shadow-sm flex flex-col justify-between select-none";
@@ -1936,13 +2237,17 @@
                 document.getElementById('simple-accessories-container').classList.add('hidden');
                 document.getElementById('accessories-badge').className = "text-[11px] font-bold text-slate-500 bg-slate-100 px-2.5 py-0.5 rounded-full";
                 document.getElementById('accessories-badge').innerText = "Tap to Activate";
+                let previewHint = document.getElementById('accessories-preview-count');
+                if (previewHint) {
+                    previewHint.innerText = activeItemAccessories.length > 0 ? `${activeItemAccessories.length} recommended add-on${activeItemAccessories.length === 1 ? '' : 's'}` : "Add custom gear SKUs";
+                }
                 if (accSpoke) { accSpoke.setAttribute('stroke', '#cbd5e1'); accSpoke.setAttribute('stroke-dasharray', '6,6'); }
             }
 
-            // 3. Lessons Bubble & Spoke
             const lesBubble = document.getElementById('bubble-lessons');
             const lesIcon = document.getElementById('icon-lessons');
             const lesSpoke = document.getElementById('spoke-line-lessons');
+            const lesPriceTag = document.getElementById('lessons-bubble-price');
             if (lesActive) {
                 lesBubble.className = "spoke-bubble spoke-bubble-active cursor-pointer bg-white border-2 border-rose-900 rounded-[2rem] p-4 sm:p-5 shadow-lg shadow-rose-900/10 flex flex-col justify-between select-none ring-2 ring-rose-900/15";
                 lesIcon.className = "w-9 h-9 rounded-full brand-red text-white flex items-center justify-center text-sm shrink-0 transition-colors";
@@ -1950,8 +2255,7 @@
                 document.getElementById('lessons-active-details').classList.remove('hidden');
                 document.getElementById('lessons-badge').className = "text-[11px] font-bold brand-red-text bg-rose-100 px-2.5 py-0.5 rounded-full";
                 document.getElementById('lessons-badge').innerText = "Active (1st Mo)";
-                document.getElementById('lessons-bubble-price').className = "text-xs font-extrabold brand-red-text";
-                document.getElementById('lessons-bubble-price').innerText = "+$99.00";
+                if (lesPriceTag) lesPriceTag.className = "text-xs font-extrabold brand-red-text";
                 if (lesSpoke) { lesSpoke.setAttribute('stroke', '#8B2500'); lesSpoke.removeAttribute('stroke-dasharray'); }
             } else {
                 lesBubble.className = "spoke-bubble spoke-bubble-inactive cursor-pointer bg-white border-2 border-slate-300 rounded-[2rem] p-4 sm:p-5 shadow-sm flex flex-col justify-between select-none";
@@ -1960,57 +2264,43 @@
                 document.getElementById('lessons-active-details').classList.add('hidden');
                 document.getElementById('lessons-badge').className = "text-[11px] font-bold text-slate-500 bg-slate-100 px-2.5 py-0.5 rounded-full";
                 document.getElementById('lessons-badge').innerText = "Tap to Activate";
-                document.getElementById('lessons-bubble-price').className = "text-xs font-extrabold text-slate-400";
-                document.getElementById('lessons-bubble-price').innerText = "+$99.00";
+                if (lesPriceTag) lesPriceTag.className = "text-xs font-extrabold text-slate-400";
                 if (lesSpoke) { lesSpoke.setAttribute('stroke', '#cbd5e1'); lesSpoke.setAttribute('stroke-dasharray', '6,6'); }
             }
         }
 
-        function toggleAccessoriesWidget() {
-            updateBubbleVisualStates();
-            recalculateTotals();
-        }
-
-        function toggleLessonsWidget() {
-            updateBubbleVisualStates();
-            recalculateTotals();
-        }
-
         function renderSimpleAccessoriesList() {
-            const container = document.getElementById('simple-accessories-list');
-            if (!container) return;
-            container.innerHTML = "";
+            const listEl = document.getElementById('simple-accessories-list');
+            if (!listEl) return;
+            listEl.innerHTML = "";
 
             if (activeItemAccessories.length === 0) {
-                container.innerHTML = `<div class="text-[11px] text-slate-400 italic text-center py-2">No default matches. Add SKU below.</div>`;
+                listEl.innerHTML = `<div class="text-[11px] text-slate-400 italic text-center py-1">No preset gear matched. Add SKU below:</div>`;
                 return;
             }
 
-            activeItemAccessories.forEach((acc, idx) => {
-                container.innerHTML += `
-                    <label class="flex items-center justify-between bg-slate-50 border border-slate-200 rounded-xl p-2 cursor-pointer hover:border-rose-400 transition-all gap-1.5">
+            activeItemAccessories.forEach((acc, index) => {
+                listEl.innerHTML += `
+                    <label class="flex items-center justify-between gap-2 bg-slate-50 border border-slate-200 rounded-xl px-2.5 py-1.5 cursor-pointer hover:border-rose-400 transition-all">
                         <div class="flex items-center space-x-2 min-w-0">
-                            <input type="checkbox" ${acc.checked ? 'checked' : ''} onchange="toggleSingleAccessoryItem(${idx}, this.checked)" class="w-3.5 h-3.5 text-rose-900 rounded border-slate-300 focus:ring-rose-900 shrink-0">
+                            <input type="checkbox" ${acc.checked ? 'checked' : ''} onchange="toggleSingleAccessoryItem(${index}, this.checked)" class="w-3.5 h-3.5 text-rose-900 rounded border-slate-300 focus:ring-rose-900 shrink-0">
                             <div class="truncate">
-                                <span class="font-semibold text-slate-800 text-[11px] block truncate">${escapeHtml(acc.name)}</span>
-                                <span class="text-[9px] font-mono text-slate-400">${acc.sku}</span>
+                                <span class="text-[11px] font-semibold text-slate-800 block truncate">${escapeHtml(acc.name)}</span>
+                                <span class="text-[9px] font-mono text-slate-400">SKU: ${acc.sku}</span>
                             </div>
                         </div>
-                        <div class="flex items-center space-x-1.5 shrink-0">
-                            <span class="font-bold brand-red-text text-[11px]">$${acc.price.toFixed(2)}</span>
-                            ${acc.isCustom ? `<button type="button" onclick="event.preventDefault(); removeSharedAccessory(${idx})" class="text-slate-400 hover:text-rose-900 font-bold text-xs px-1">&times;</button>` : ''}
-                        </div>
+                        <span class="text-[11px] font-bold brand-red-text shrink-0">$${acc.price.toFixed(2)}</span>
                     </label>
                 `;
             });
         }
 
-        function toggleSingleAccessoryItem(idx, isChecked) {
-            if (activeItemAccessories[idx]) {
-                activeItemAccessories[idx].checked = isChecked;
-                updateBubbleVisualStates();
-                recalculateTotals();
+        function toggleSingleAccessoryItem(index, isChecked) {
+            if (activeItemAccessories[index]) {
+                activeItemAccessories[index].checked = isChecked;
             }
+            updateBubbleVisualStates();
+            recalculateTotals();
         }
 
         function addSimpleCustomAccessory() {
@@ -2018,7 +2308,13 @@
             const rawSku = input.value.trim();
             input.value = "";
             if (!rawSku) return;
-            let sku = normalizeSku(rawSku);
+
+            let resolved = resolveInputToSku(rawSku);
+            if (resolved.error) {
+                alertBox(resolved.error, "UPC Not Found", true);
+                return;
+            }
+            let sku = resolved.sku;
 
             let dbItem = productDatabase[sku];
             if (!dbItem) {
@@ -2027,7 +2323,7 @@
             }
 
             if (activeItemAccessories.some(a => a.sku === sku)) {
-                alertBox(`Accessory SKU ${sku} is already in the list.`, "Already Added", true);
+                alertBox(`Accessory SKU ${sku} is already listed.`, "Already Listed", true);
                 return;
             }
 
@@ -2045,10 +2341,12 @@
             recalculateTotals();
         }
 
-        function removeSharedAccessory(idx) {
-            activeItemAccessories.splice(idx, 1);
-            renderSimpleAccessoriesList();
-            renderQuoteModalAccessories();
+        function toggleAccessoriesWidget() {
+            updateBubbleVisualStates();
+            recalculateTotals();
+        }
+
+        function toggleLessonsWidget() {
             updateBubbleVisualStates();
             recalculateTotals();
         }
@@ -2111,7 +2409,6 @@
             return `$${num.toFixed(2)}`;
         }
 
-        // Barcode Scanner
         function toggleCamera() {
             if (isCameraActive) {
                 stopCamera();
@@ -2135,12 +2432,12 @@
                     },
                 },
                 decoder: {
-                    readers: ["code_128_reader"]
+                    readers: ["code_128_reader", "upc_reader", "ean_reader"]
                 }
             }, function(err) {
                 if (err) {
                     console.error(err);
-                    alertBox("Unable to access camera or initialize Code 128 reader.", "Camera Error", true);
+                    alertBox("Unable to access camera or initialize barcode reader.", "Camera Error", true);
                     stopCamera();
                     return;
                 }
@@ -2163,21 +2460,39 @@
 
         function onBarcodeDetected(result) {
             if (result && result.codeResult && result.codeResult.code) {
-                let code = normalizeSku(result.codeResult.code);
+                let resolved = resolveInputToSku(result.codeResult.code);
                 const input = document.getElementById('manual-sku-input');
                 input.value = "";
                 stopCamera();
-                performLookup(code, true);
+
+                if (resolved.error) {
+                    alertBox(resolved.error, "UPC Not Found", true);
+                    input.focus();
+                    return;
+                }
+
+                performLookup(resolved.sku, true, resolved.matchedUpc);
                 input.focus();
             }
         }
 
-        // Add-ons & Recalculation
         function toggleDiscountWidget() {
-            const useDiscount = document.getElementById('chk-discount').checked;
+            const chk = document.getElementById('chk-discount');
+            const useDiscount = chk.checked;
+            const finChk = document.getElementById('chk-financing');
+
+            if (useDiscount && finChk && finChk.checked && currentFinancingMonths > 6) {
+                chk.checked = false;
+                alertBox("24- and 36-month financing plans cannot be combined with a percentage discount. Switch to 6-month financing or uncheck financing first.", "Financing & Discount Rule", true);
+                return;
+            }
+
             const container = document.getElementById('discount-slider-container');
             if (useDiscount) {
                 container.classList.remove('hidden');
+                if (finChk && finChk.checked) {
+                    currentFinancingMonths = 6;
+                }
             } else {
                 container.classList.add('hidden');
             }
@@ -2202,11 +2517,30 @@
             recalculateTotals();
         }
 
+        function setSoundcareCondition(condition) {
+            currentSoundcareCondition = condition === 'USED' ? 'USED' : 'NEW';
+            updateTermButtonUI();
+            updateBubbleVisualStates();
+            recalculateTotals();
+        }
+
         function updateTermButtonUI() {
-            ['2', '3', '5', 'ima'].forEach(t => {
+            const newBtn = document.getElementById('btn-sc-condition-new');
+            const usedBtn = document.getElementById('btn-sc-condition-used');
+            if (newBtn && usedBtn) {
+                if (currentSoundcareCondition === 'NEW') {
+                    newBtn.className = "flex-1 py-1 px-2 text-[11px] font-bold rounded-lg transition-all bg-white brand-red-text shadow-2xs";
+                    usedBtn.className = "flex-1 py-1 px-2 text-[11px] font-bold rounded-lg transition-all text-slate-600 hover:text-slate-900";
+                } else {
+                    usedBtn.className = "flex-1 py-1 px-2 text-[11px] font-bold rounded-lg transition-all bg-white brand-red-text shadow-2xs";
+                    newBtn.className = "flex-1 py-1 px-2 text-[11px] font-bold rounded-lg transition-all text-slate-600 hover:text-slate-900";
+                }
+            }
+
+            ['2', '3', '5'].forEach(t => {
                 let btn = document.getElementById(`btn-term-${t}`);
                 if (!btn) return;
-                if (currentSoundcareTerm === t || currentSoundcareTerm === parseInt(t, 10)) {
+                if (currentSoundcareTerm === parseInt(t, 10)) {
                     btn.className = "py-1.5 px-2 text-[11px] font-bold rounded-xl border border-rose-900 bg-rose-100 brand-red-text shadow-2xs";
                 } else {
                     btn.className = "py-1.5 px-2 text-[11px] font-bold rounded-xl border border-slate-200 bg-white text-slate-700 hover:bg-slate-100";
@@ -2214,101 +2548,21 @@
             });
         }
 
-        function getSoundcareCost(price, term) {
-            if (term === 'ima') return 189.99;
-            
-            if (term === 2) {
-                if (price <= 29.99) return 4.99;
-                if (price <= 49.99) return 8.99;
-                if (price <= 74.99) return 13.99;
-                if (price <= 99.99) return 18.99;
-                if (price <= 149.99) return 23.99;
-                if (price <= 199.99) return 28.99;
-                if (price <= 249.99) return 49.99;
-                if (price <= 299.99) return 59.99;
-                if (price <= 399.99) return 69.99;
-                if (price <= 499.99) return 79.99;
-                if (price <= 599.99) return 89.99;
-                if (price <= 699.99) return 99.99;
-                if (price <= 799.99) return 109.99;
-                if (price <= 899.99) return 119.99;
-                if (price <= 999.99) return 129.99;
-                if (price <= 1199.99) return 139.99;
-                if (price <= 1499.99) return 149.99;
-                if (price <= 1999.99) return 179.99;
-                if (price <= 2999.99) return 219.99;
-                if (price <= 3999.99) return 299.99;
-                if (price <= 4999.99) return 399.99;
-                if (price <= 7499.99) return 549.99;
-                if (price <= 14999.99) return 999.99;
-                if (price <= 24999.99) return 1499.99;
-                if (price <= 37499.99) return 1999.99;
-                if (price <= 50000) return 2799.99;
-                return 0;
-            }
-
-            if (term === 3) {
-                if (price < 200) return 0;
-                if (price <= 249.99) return 59.99;
-                if (price <= 299.99) return 69.99;
-                if (price <= 399.99) return 79.99;
-                if (price <= 499.99) return 94.99;
-                if (price <= 599.99) return 109.99;
-                if (price <= 699.99) return 124.99;
-                if (price <= 799.99) return 139.99;
-                if (price <= 899.99) return 154.99;
-                if (price <= 999.99) return 169.99;
-                if (price <= 1199.99) return 184.99;
-                if (price <= 1499.99) return 199.99;
-                if (price <= 1999.99) return 249.99;
-                if (price <= 2999.99) return 349.99;
-                if (price <= 3999.99) return 449.99;
-                if (price <= 4999.99) return 549.99;
-                if (price <= 7499.99) return 749.99;
-                if (price <= 14999.99) return 1399.99;
-                if (price <= 24999.99) return 2499.99;
-                if (price <= 37499.99) return 3799.99;
-                if (price <= 50000) return 4999.99;
-                return 0;
-            }
-
-            if (term === 5) {
-                if (price < 200) return 0;
-                if (price <= 249.99) return 79.99;
-                if (price <= 299.99) return 99.99;
-                if (price <= 399.99) return 119.99;
-                if (price <= 499.99) return 149.99;
-                if (price <= 599.99) return 179.99;
-                if (price <= 699.99) return 209.99;
-                if (price <= 799.99) return 239.99;
-                if (price <= 899.99) return 269.99;
-                if (price <= 999.99) return 299.99;
-                if (price <= 1199.99) return 339.99;
-                if (price <= 1499.99) return 389.99;
-                if (price <= 1999.99) return 489.99;
-                if (price <= 2999.99) return 689.99;
-                if (price <= 3999.99) return 949.99;
-                if (price <= 4999.99) return 1149.99;
-                if (price <= 7499.99) return 1599.99;
-                if (price <= 75000) return 1599.99; 
-                return 0;
-            }
-
-            return 0;
+        function getSoundcareCost(originalPrice, term, condition = currentSoundcareCondition) {
+            return getSoundcarePlanDetails(originalPrice, term, condition).price;
         }
 
-        function getCoverageSku(price, term) {
-            if (term === 'ima') return coverageSkusMap.ima;
-            let bracket = "low";
-            if (price >= 300 && price < 1000) bracket = "mid";
-            else if (price >= 1000) bracket = "high";
-            return coverageSkusMap[term]?.[bracket] || "1000101";
+        function getCoverageSku(originalPrice, term, condition = currentSoundcareCondition) {
+            return getSoundcarePlanDetails(originalPrice, term, condition).sku;
         }
 
         function toggleFinancingWidget() {
             const useFinancing = document.getElementById('chk-financing').checked;
             const container = document.getElementById('financing-term-container');
             if (useFinancing) {
+                if (document.getElementById('chk-discount').checked) {
+                    currentFinancingMonths = 6;
+                }
                 container.classList.remove('hidden');
                 document.getElementById('financing-badge').className = "text-xs font-bold brand-red-text bg-rose-100 px-2.5 py-1 rounded-lg";
             } else {
@@ -2319,16 +2573,23 @@
         }
 
         function setFinancingMonths(months) {
+            if (document.getElementById('chk-discount').checked && months > 6) {
+                alertBox("Only 6-month financing can be combined with a percentage discount.", "Financing & Discount Rule", true);
+                return;
+            }
             currentFinancingMonths = months;
             updateFinancingButtonUI();
             recalculateTotals();
         }
 
         function updateFinancingButtonUI() {
+            const hasDiscount = document.getElementById('chk-discount').checked;
             [6, 24, 36].forEach(m => {
                 let btn = document.getElementById(`btn-fin-${m}`);
                 if (!btn) return;
-                if (currentFinancingMonths === m) {
+                if (hasDiscount && m > 6) {
+                    btn.className = "py-2 px-3 text-xs font-semibold rounded-lg border border-slate-200 bg-slate-100 text-slate-400 cursor-not-allowed opacity-60";
+                } else if (currentFinancingMonths === m) {
                     btn.className = "py-2 px-3 text-xs font-semibold rounded-lg border border-rose-900 bg-rose-100 brand-red-text shadow-xs";
                 } else {
                     btn.className = "py-2 px-3 text-xs font-semibold rounded-lg border border-slate-200 bg-white text-slate-700 hover:bg-slate-100";
@@ -2340,6 +2601,7 @@
             const grid = document.getElementById('financing-buttons-grid');
             const infoText = document.getElementById('financing-info-text');
             const monthlyInstEl = document.getElementById('res-monthly-installment');
+            const hasDiscount = document.getElementById('chk-discount').checked;
 
             grid.innerHTML = "";
             let availableMonths = [];
@@ -2354,18 +2616,31 @@
                 return;
             }
 
-            infoText.innerText = "Select available installment plan:";
+            if (hasDiscount && currentFinancingMonths > 6) {
+                currentFinancingMonths = 6;
+            }
+
+            infoText.innerText = hasDiscount
+                ? "Discount active — only 6-month installment plan is eligible:"
+                : "Select available installment plan:";
+
             if (!availableMonths.includes(currentFinancingMonths)) {
                 currentFinancingMonths = availableMonths[0];
             }
 
             availableMonths.forEach(m => {
                 let monthlyPay = finalTotal / m;
-                let isSelected = currentFinancingMonths === m;
+                let isBlockedByDiscount = hasDiscount && m > 6;
+                let isSelected = !isBlockedByDiscount && currentFinancingMonths === m;
+                let btnStyle = isBlockedByDiscount
+                    ? 'border-slate-200 bg-slate-100 text-slate-400 cursor-not-allowed opacity-60'
+                    : (isSelected ? 'border-rose-900 bg-rose-100 brand-red-text shadow-xs' : 'border-slate-200 bg-white text-slate-700 hover:bg-slate-100');
+                let subLabel = isBlockedByDiscount ? 'N/A w/ Discount' : `$${monthlyPay.toFixed(2)}/mo`;
+
                 grid.innerHTML += `
-                    <button type="button" id="btn-fin-${m}" onclick="setFinancingMonths(${m})" class="py-2 px-3 text-xs font-semibold rounded-lg border transition-all text-center ${isSelected ? 'border-rose-900 bg-rose-100 brand-red-text shadow-xs' : 'border-slate-200 bg-white text-slate-700 hover:bg-slate-100'}">
+                    <button type="button" id="btn-fin-${m}" ${isBlockedByDiscount ? 'disabled' : ''} onclick="setFinancingMonths(${m})" class="py-2 px-3 text-xs font-semibold rounded-lg border transition-all text-center ${btnStyle}">
                         <div>${m} Months</div>
-                        <div class="text-[10px] text-slate-500 mt-0.5">$${monthlyPay.toFixed(2)}/mo</div>
+                        <div class="text-[10px] ${isBlockedByDiscount ? 'text-slate-400' : 'text-slate-500'} mt-0.5">${subLabel}</div>
                     </button>
                 `;
             });
@@ -2392,25 +2667,19 @@
 
             updateTermButtonUI();
 
-            // Center Hub Discount
             const useDiscount = document.getElementById('chk-discount').checked;
             if (useDiscount) {
                 basePrice = basePrice * (1 - (currentDiscountPercent / 100));
             }
 
-            // Outer Spoke 1: SoundCare
             const useSoundcare = document.getElementById('chk-soundcare').checked;
-            let previewCost = getSoundcareCost(initialBasePrice, currentSoundcareTerm);
-            let scPriceBadge = document.getElementById('soundcare-bubble-price');
-            if (scPriceBadge) {
-                scPriceBadge.innerText = `+$${previewCost.toFixed(2)}`;
-                scPriceBadge.className = useSoundcare ? "text-xs font-extrabold brand-red-text" : "text-xs font-extrabold text-slate-400";
-            }
-
             let coverageCost = 0;
             let coverageTax = 0;
+            let coverageSku = "";
             if (useSoundcare) {
-                coverageCost = previewCost;
+                const scPlan = getSoundcarePlanDetails(initialBasePrice, currentSoundcareTerm, currentSoundcareCondition);
+                coverageCost = scPlan.price;
+                coverageSku = scPlan.sku;
                 if (applyVaTax && coverageCost > 0) {
                     coverageTax = (coverageCost * 0.5) * (currentTaxRate / 100);
                 } else if (!exemptSoundcareTax && coverageCost > 0) {
@@ -2419,57 +2688,65 @@
 
                 let costPreviewEl = document.getElementById('soundcare-cost-preview');
                 if (costPreviewEl) {
+                    const condLabel = currentSoundcareCondition === 'USED' ? 'Used' : 'New';
                     if (coverageCost > 0) {
                         let taxNote = "";
                         if (applyVaTax) taxNote = ` (VA 50% tax)`;
                         else if (!exemptSoundcareTax) taxNote = ` (+ tax)`;
                         else taxNote = ` (tax exempt)`;
-                        costPreviewEl.innerText = `${currentSoundcareTerm === 'ima' ? '2-Yr IMA' : currentSoundcareTerm + '-Yr Plan'}: $${coverageCost.toFixed(2)}${taxNote}`;
+                        let skuBadgeText = coverageSku ? `<div class="text-[10px] font-mono font-bold text-rose-900 mt-0.5">SKU: ${escapeHtml(coverageSku)}</div>` : "";
+                        costPreviewEl.innerHTML = `<div>${condLabel} ${currentSoundcareTerm}-Yr Plan: $${coverageCost.toFixed(2)}${taxNote}</div>${skuBadgeText}`;
                     } else {
-                        costPreviewEl.innerText = `Ineligible at this price ($0.00)`;
+                        costPreviewEl.innerText = `Not eligible for ${condLabel} ${currentSoundcareTerm}-Yr coverage at this price.`;
                     }
                 }
             }
-
-            // Outer Spoke 2: Accessories
-            const useAccessories = document.getElementById('chk-accessories').checked;
-            let checkedAccSubtotal = activeItemAccessories
-                .filter(a => a.checked)
-                .reduce((sum, a) => sum + a.price, 0);
-
-            let accPriceBadge = document.getElementById('accessories-bubble-price');
-            if (accPriceBadge) {
-                accPriceBadge.innerText = `+$${checkedAccSubtotal.toFixed(2)}`;
-                accPriceBadge.className = useAccessories ? "text-xs font-extrabold brand-red-text" : "text-xs font-extrabold text-slate-400";
+            const scBubblePriceEl = document.getElementById('soundcare-bubble-price');
+            if (scBubblePriceEl) {
+                const previewPlan = getSoundcarePlanDetails(initialBasePrice, currentSoundcareTerm, currentSoundcareCondition);
+                const previewCost = useSoundcare ? coverageCost : previewPlan.price;
+                scBubblePriceEl.innerText = `+$${previewCost.toFixed(2)}`;
+                scBubblePriceEl.className = useSoundcare ? "text-xs font-extrabold brand-red-text" : "text-xs font-extrabold text-slate-400";
             }
-            let activeAccessoriesCost = useAccessories ? checkedAccSubtotal : 0;
 
-            // Outer Spoke 3: Lessons ($99 First Month Promo - Tax-Exempt)
+            const useAccessories = document.getElementById('chk-accessories').checked;
+            let accessoriesCost = 0;
+            if (useAccessories) {
+                accessoriesCost = activeItemAccessories
+                    .filter(a => a.checked)
+                    .reduce((sum, a) => sum + (parseFloat(a.price) || 0), 0);
+            }
+            const accBubblePriceEl = document.getElementById('accessories-bubble-price');
+            if (accBubblePriceEl) {
+                let potentialAccCost = activeItemAccessories
+                    .filter(a => a.checked)
+                    .reduce((sum, a) => sum + (parseFloat(a.price) || 0), 0);
+                accBubblePriceEl.innerText = `+$${potentialAccCost.toFixed(2)}`;
+                accBubblePriceEl.className = useAccessories ? "text-xs font-extrabold brand-red-text" : "text-xs font-extrabold text-slate-400";
+            }
+
             const useLessons = document.getElementById('chk-lessons').checked;
             let lessonsCost = useLessons ? LESSONS_PROMO_PRICE : 0;
 
-            // Tax & Grand Total Calculation
-            let taxableSubtotal = basePrice + activeAccessoriesCost + (useSoundcare && !exemptSoundcareTax && !applyVaTax ? coverageCost : 0);
+            let taxableSubtotal = basePrice + accessoriesCost + (useSoundcare && !exemptSoundcareTax && !applyVaTax ? coverageCost : 0);
             let taxAmount = taxableSubtotal * (currentTaxRate / 100);
 
             let totalTax = taxAmount + (useSoundcare && applyVaTax ? coverageTax : 0);
-            let finalTotal = basePrice + activeAccessoriesCost + coverageCost + lessonsCost + totalTax;
+            let finalTotal = basePrice + accessoriesCost + lessonsCost + totalTax + coverageCost;
 
             updateFinancingUI(finalTotal);
 
-            // Build dynamic breakdown summary string
-            let activeParts = [];
-            if (useDiscount) activeParts.push(`${currentDiscountPercent}% Off Item`);
-            if (useSoundcare && coverageCost > 0) activeParts.push(`SoundCare`);
-            if (useAccessories && activeAccessoriesCost > 0) activeParts.push(`Accessories`);
-            if (useLessons) activeParts.push(`$99 Lessons`);
+            let parts = [];
+            if (useDiscount) parts.push(`${currentDiscountPercent}% Item Discount`);
+            if (useSoundcare && coverageCost > 0) parts.push(`${currentSoundcareCondition === 'USED' ? 'Used' : 'New'} SoundCare`);
+            if (useAccessories && accessoriesCost > 0) parts.push(`Accessories`);
+            if (useLessons) parts.push(`$99 Lessons`);
 
-            let summarySuffix = activeParts.length > 0 ? ` • Active: ${activeParts.join(' + ')}` : '';
+            let summarySuffix = parts.length > 0 ? ` • Includes ${parts.join(', ')}` : '';
             document.getElementById('breakdown-tax-label').innerText = `Includes ${currentTaxRate}% Tax${summarySuffix}`;
             document.getElementById('res-final-total').innerText = `$${finalTotal.toFixed(2)}`;
         }
 
-        // Complex Quote Modal & PDF Generation Logic
         function openQuoteModal() {
             if (!activeLookupItem) return;
             
@@ -2480,9 +2757,6 @@
             document.getElementById('quote-notes').value = "";
             document.getElementById('custom-acc-sku-input').value = "";
             
-            // Sync Lessons toggle from Simple Quote bubble
-            document.getElementById('chk-quote-lessons').checked = document.getElementById('chk-lessons').checked;
-            
             let twoWeeksFromNow = new Date();
             twoWeeksFromNow.setDate(twoWeeksFromNow.getDate() + 14);
             document.getElementById('quote-expire-date').valueAsDate = twoWeeksFromNow;
@@ -2491,7 +2765,23 @@
             document.getElementById('equity-input-container').classList.add('hidden');
             document.getElementById('quote-equity-val').value = "0.00";
 
-            renderQuoteModalAccessories();
+            document.getElementById('chk-ticket-discount').checked = false;
+            document.getElementById('ticket-discount-slider-container').classList.add('hidden');
+            currentTicketDiscountPercent = 10;
+            document.getElementById('ticket-discount-range').value = 10;
+            document.getElementById('ticket-discount-val-label').innerText = '10%';
+
+            const ticketSubtext = document.getElementById('ticket-discount-subtext');
+            if (ticketSubtext) {
+                ticketSubtext.innerText = document.getElementById('chk-discount').checked
+                    ? "Replaces your active Simple Quote item discount; excludes SoundCare & Lessons"
+                    : "Applies to main item & accessories; excludes SoundCare & Lessons";
+            }
+
+            document.getElementById('chk-quote-lessons').checked = document.getElementById('chk-lessons').checked;
+
+            populateRecommendedAccessories();
+            renderCustomAccessoriesList();
             document.getElementById('quote-modal').classList.remove('hidden');
         }
 
@@ -2509,66 +2799,56 @@
             }
         }
 
-        function renderQuoteModalAccessories() {
-            const recContainer = document.getElementById('quote-accessories-container');
-            const customContainer = document.getElementById('custom-accessories-list');
-            recContainer.innerHTML = "";
-            customContainer.innerHTML = "";
+        function toggleTicketDiscountBox(isChecked) {
+            const chk = document.getElementById('chk-ticket-discount');
+            const finChk = document.getElementById('chk-financing');
 
-            const simpleAccBubbleEnabled = document.getElementById('chk-accessories').checked;
-
-            let defaultAccs = activeItemAccessories.filter(a => !a.isCustom);
-            let customAccs = activeItemAccessories.filter(a => a.isCustom);
-
-            if (defaultAccs.length === 0) {
-                recContainer.innerHTML = `<div class="text-slate-400 italic">No recommended accessory keywords matched for this product. Use search below to add custom accessories.</div>`;
-            } else {
-                defaultAccs.forEach(acc => {
-                    let globalIdx = activeItemAccessories.indexOf(acc);
-                    // Checked by default in Complex Quote if either bubble wasn't touched or item is checked
-                    let isChecked = simpleAccBubbleEnabled ? acc.checked : acc.checked;
-                    recContainer.innerHTML += `
-                        <label class="flex items-center justify-between bg-white border border-slate-200 rounded-xl p-2.5 cursor-pointer hover:border-rose-400 transition-all">
-                            <div class="flex items-center space-x-2.5">
-                                <input type="checkbox" data-sku="${acc.sku}" data-price="${acc.price}" data-name="${escapeHtml(acc.name)}" ${isChecked ? 'checked' : ''} onchange="syncModalAccessoryCheck(${globalIdx}, this.checked)" class="w-4 h-4 text-rose-900 rounded border-slate-300 focus:ring-rose-900">
-                                <div>
-                                    <span class="font-semibold text-slate-800 block">${escapeHtml(acc.name)}</span>
-                                    <span class="text-[10px] font-mono text-slate-500">SKU: ${acc.sku}</span>
-                                </div>
-                            </div>
-                            <span class="font-bold brand-red-text text-xs">$${acc.price.toFixed(2)}</span>
-                        </label>
-                    `;
-                });
+            if (isChecked && finChk && finChk.checked && currentFinancingMonths > 6) {
+                chk.checked = false;
+                alertBox("24- and 36-month financing plans cannot be combined with a percentage discount. Close this modal and switch to 6-month financing or uncheck financing first.", "Financing & Discount Rule", true);
+                return;
             }
 
-            customAccs.forEach(acc => {
-                let globalIdx = activeItemAccessories.indexOf(acc);
-                customContainer.innerHTML += `
-                    <div class="flex items-center justify-between bg-white border border-slate-200 rounded-xl p-2.5">
+            let container = document.getElementById('ticket-discount-slider-container');
+            if (isChecked) {
+                container.classList.remove('hidden');
+            } else {
+                container.classList.add('hidden');
+            }
+        }
+
+        function onTicketDiscountSliderChange(val) {
+            currentTicketDiscountPercent = parseInt(val, 10);
+            document.getElementById('ticket-discount-val-label').innerText = `${currentTicketDiscountPercent}%`;
+        }
+
+        function populateRecommendedAccessories() {
+            const container = document.getElementById('quote-accessories-container');
+            container.innerHTML = "";
+            const bubbleActive = document.getElementById('chk-accessories').checked;
+
+            const recommendedItems = activeItemAccessories.filter(a => !a.isCustom);
+
+            if (recommendedItems.length === 0) {
+                container.innerHTML = `<div class="text-slate-400 italic">No recommended accessory keywords matched for this product. Use search below to add custom accessories.</div>`;
+                return;
+            }
+
+            recommendedItems.forEach((acc) => {
+                let isCheckedInModal = bubbleActive && acc.checked;
+                container.innerHTML += `
+                    <label class="flex items-center justify-between bg-white border border-slate-200 rounded-xl p-2.5 cursor-pointer hover:border-rose-400 transition-all">
                         <div class="flex items-center space-x-2.5">
-                            <input type="checkbox" data-sku="${acc.sku}" data-price="${acc.price}" data-name="${escapeHtml(acc.name)}" ${acc.checked ? 'checked' : ''} onchange="syncModalAccessoryCheck(${globalIdx}, this.checked)" class="w-4 h-4 text-rose-900 rounded border-slate-300 focus:ring-rose-900">
+                            <input type="checkbox" data-sku="${acc.sku}" data-price="${acc.price}" data-name="${escapeHtml(acc.name)}" ${isCheckedInModal ? 'checked' : ''} class="modal-acc-chk w-4 h-4 text-rose-900 rounded border-slate-300 focus:ring-rose-900">
                             <div>
                                 <span class="font-semibold text-slate-800 block">${escapeHtml(acc.name)}</span>
                                 <span class="text-[10px] font-mono text-slate-500">SKU: ${acc.sku}</span>
                             </div>
                         </div>
-                        <div class="flex items-center space-x-3">
-                            <span class="font-bold brand-red-text text-xs">$${acc.price.toFixed(2)}</span>
-                            <button type="button" onclick="removeSharedAccessory(${globalIdx})" class="text-slate-400 hover:text-rose-900 text-xs font-bold">&times;</button>
-                        </div>
-                    </div>
+                        <span class="font-bold brand-red-text text-xs">$${acc.price.toFixed(2)}</span>
+                    </label>
                 `;
             });
-        }
-
-        function syncModalAccessoryCheck(idx, isChecked) {
-            if (activeItemAccessories[idx]) {
-                activeItemAccessories[idx].checked = isChecked;
-                renderSimpleAccessoriesList();
-                updateBubbleVisualStates();
-                recalculateTotals();
-            }
         }
 
         function addCustomAccessory() {
@@ -2576,7 +2856,13 @@
             const rawSku = input.value.trim();
             input.value = "";
             if (!rawSku) return;
-            let sku = normalizeSku(rawSku);
+
+            let resolved = resolveInputToSku(rawSku);
+            if (resolved.error) {
+                alertBox(resolved.error, "UPC Not Found", true);
+                return;
+            }
+            let sku = resolved.sku;
 
             let dbItem = productDatabase[sku];
             if (!dbItem) {
@@ -2587,7 +2873,7 @@
             let price = parsePriceToNumber(dbItem.sell !== "N/A" && dbItem.sell !== "" ? dbItem.sell : dbItem.edlp);
             
             if (activeItemAccessories.some(a => a.sku === sku)) {
-                alertBox(`Accessory SKU ${sku} is already added.`, "Already Added", true);
+                alertBox(`Accessory SKU ${sku} is already listed.`, "Already Added", true);
                 return;
             }
 
@@ -2599,10 +2885,40 @@
                 isCustom: true
             });
 
-            renderQuoteModalAccessories();
             renderSimpleAccessoriesList();
-            updateBubbleVisualStates();
-            recalculateTotals();
+            renderCustomAccessoriesList();
+        }
+
+        function removeCustomAccessory(sku) {
+            activeItemAccessories = activeItemAccessories.filter(a => a.sku !== sku);
+            renderSimpleAccessoriesList();
+            renderCustomAccessoriesList();
+        }
+
+        function renderCustomAccessoriesList() {
+            const container = document.getElementById('custom-accessories-list');
+            container.innerHTML = "";
+            const bubbleActive = document.getElementById('chk-accessories').checked;
+            const customItems = activeItemAccessories.filter(a => a.isCustom);
+
+            customItems.forEach(acc => {
+                let isCheckedInModal = bubbleActive ? acc.checked : true;
+                container.innerHTML += `
+                    <div class="flex items-center justify-between bg-white border border-slate-200 rounded-xl p-2.5">
+                        <div class="flex items-center space-x-2.5">
+                            <input type="checkbox" data-sku="${acc.sku}" data-price="${acc.price}" data-name="${escapeHtml(acc.name)}" ${isCheckedInModal ? 'checked' : ''} class="modal-acc-chk w-4 h-4 text-rose-900 rounded border-slate-300 focus:ring-rose-900">
+                            <div>
+                                <span class="font-semibold text-slate-800 block">${escapeHtml(acc.name)}</span>
+                                <span class="text-[10px] font-mono text-slate-500">SKU: ${acc.sku}</span>
+                            </div>
+                        </div>
+                        <div class="flex items-center space-x-3">
+                            <span class="font-bold brand-red-text text-xs">$${acc.price.toFixed(2)}</span>
+                            <button type="button" onclick="removeCustomAccessory('${acc.sku}')" class="text-slate-400 hover:text-rose-900 text-xs font-bold">&times;</button>
+                        </div>
+                    </div>
+                `;
+            });
         }
 
         function generatePDFQuote() {
@@ -2619,67 +2935,72 @@
             let useEquity = document.getElementById('chk-equity-toggle').checked;
             let equityVal = useEquity ? parsePriceToNumber(document.getElementById('quote-equity-val').value) : 0.00;
 
+            let includeLessons = document.getElementById('chk-quote-lessons').checked;
+            let lessonsCost = includeLessons ? LESSONS_PROMO_PRICE : 0.00;
+
             let rawPriceStr = selectedPriceType === 'edlp' ? activeLookupItem.edlp : activeLookupItem.sell;
             if (rawPriceStr === "N/A" || rawPriceStr === "" || rawPriceStr === undefined) {
                 rawPriceStr = activeLookupItem.sell !== "N/A" && activeLookupItem.sell !== "" ? activeLookupItem.sell : activeLookupItem.edlp;
             }
-            let basePrice = parsePriceToNumber(rawPriceStr);
-            let originalBasePrice = basePrice;
+            let originalBasePrice = parsePriceToNumber(rawPriceStr);
 
-            const useDiscount = document.getElementById('chk-discount').checked;
-            if (useDiscount) {
-                basePrice = basePrice * (1 - (currentDiscountPercent / 100));
+            const useItemDiscount = document.getElementById('chk-discount').checked;
+            const useTicketDiscount = document.getElementById('chk-ticket-discount').checked;
+
+            let selectedAccessories = [];
+            let modalAccCheckboxes = document.querySelectorAll('.modal-acc-chk');
+            modalAccCheckboxes.forEach(chk => {
+                if (chk.checked) {
+                    selectedAccessories.push({
+                        sku: chk.getAttribute('data-sku'),
+                        name: chk.getAttribute('data-name'),
+                        price: parseFloat(chk.getAttribute('data-price')) || 0
+                    });
+                }
+            });
+
+            let accessoriesSubtotal = selectedAccessories.reduce((sum, acc) => sum + acc.price, 0);
+
+            let discountedMainPrice = originalBasePrice;
+            let discountedAccessoriesTotal = accessoriesSubtotal;
+            let totalDiscountSavings = 0;
+
+            if (useTicketDiscount) {
+                const factor = currentTicketDiscountPercent / 100;
+                const itemSavings = originalBasePrice * factor;
+                const accSavings = accessoriesSubtotal * factor;
+                totalDiscountSavings = itemSavings + accSavings;
+                discountedMainPrice = originalBasePrice - itemSavings;
+                discountedAccessoriesTotal = accessoriesSubtotal - accSavings;
+            } else if (useItemDiscount) {
+                const itemSavings = originalBasePrice * (currentDiscountPercent / 100);
+                totalDiscountSavings = itemSavings;
+                discountedMainPrice = originalBasePrice - itemSavings;
             }
 
-            let adjustedSubtotal = Math.max(0, basePrice - equityVal);
+            let adjustedMainSubtotal = Math.max(0, discountedMainPrice - equityVal);
 
             const useSoundcare = document.getElementById('chk-soundcare').checked;
             let coverageCost = 0;
             let coverageTax = 0;
             let coverageSkuCode = "";
             if (useSoundcare) {
-                coverageCost = getSoundcareCost(originalBasePrice, currentSoundcareTerm);
+                const scPlan = getSoundcarePlanDetails(originalBasePrice, currentSoundcareTerm, currentSoundcareCondition);
+                coverageCost = scPlan.price;
+                coverageSkuCode = scPlan.sku;
                 if (applyVaTax && coverageCost > 0) {
                     coverageTax = (coverageCost * 0.5) * (currentTaxRate / 100);
                 } else if (!exemptSoundcareTax && coverageCost > 0) {
                     coverageTax = coverageCost * (currentTaxRate / 100);
                 }
-                coverageSkuCode = getCoverageSku(originalBasePrice, currentSoundcareTerm);
             }
 
-            const useLessons = document.getElementById('chk-quote-lessons').checked;
-            let lessonsCost = useLessons ? LESSONS_PROMO_PRICE : 0;
-
-            let selectedAccessories = [];
-            let accCheckboxes = document.querySelectorAll('#quote-accessories-container input[type="checkbox"]');
-            accCheckboxes.forEach(chk => {
-                if (chk.checked) {
-                    selectedAccessories.push({
-                        sku: chk.getAttribute('data-sku'),
-                        name: chk.getAttribute('data-name'),
-                        price: parseFloat(chk.getAttribute('data-price')) || 0
-                    });
-                }
-            });
-            let customCheckboxes = document.querySelectorAll('#custom-accessories-list input[type="checkbox"]');
-            customCheckboxes.forEach(chk => {
-                if (chk.checked) {
-                    selectedAccessories.push({
-                        sku: chk.getAttribute('data-sku'),
-                        name: chk.getAttribute('data-name'),
-                        price: parseFloat(chk.getAttribute('data-price')) || 0
-                    });
-                }
-            });
-
-            let accessoriesTotal = selectedAccessories.reduce((sum, acc) => sum + acc.price, 0);
-
-            let taxableSubtotal = adjustedSubtotal + (useSoundcare && !exemptSoundcareTax && !applyVaTax ? coverageCost : 0) + accessoriesTotal;
+            let taxableSubtotal = adjustedMainSubtotal + discountedAccessoriesTotal + (useSoundcare && !exemptSoundcareTax && !applyVaTax ? coverageCost : 0);
             let taxAmount = taxableSubtotal * (currentTaxRate / 100);
             let totalTaxAmount = taxAmount + (useSoundcare && applyVaTax ? coverageTax : 0);
-            let finalTotal = adjustedSubtotal + coverageCost + accessoriesTotal + lessonsCost + totalTaxAmount;
+            let finalTotal = adjustedMainSubtotal + discountedAccessoriesTotal + coverageCost + lessonsCost + totalTaxAmount;
 
-            doc.setFillColor(139, 37, 0); 
+            doc.setFillColor(139, 37, 0);
             doc.rect(0, 0, 210, 28, "F");
 
             try {
@@ -2692,7 +3013,7 @@
                     doc.setFontSize(16);
                     doc.text("MUSIC & ARTS", 14, 18);
                 }
-            } catch(e) {
+            } catch (e) {
                 doc.setTextColor(255, 255, 255);
                 doc.setFont("Helvetica", "bold");
                 doc.setFontSize(16);
@@ -2730,12 +3051,25 @@
             doc.text(`$${originalBasePrice.toFixed(2)}`, 185, yPos, { align: "right" });
             yPos += 8;
 
-            if (useDiscount) {
+            selectedAccessories.forEach(acc => {
+                doc.text(normalizeSku(acc.sku), 18, yPos);
+                doc.text(acc.name.substring(0, 58), 45, yPos);
+                doc.text(`$${acc.price.toFixed(2)}`, 185, yPos, { align: "right" });
+                yPos += 8;
+            });
+
+            if (useTicketDiscount && totalDiscountSavings > 0) {
                 doc.setTextColor(139, 37, 0);
                 doc.text("DISCOUNT", 18, yPos);
-                doc.text(`${currentDiscountPercent}% Promotional Discount Applied`, 45, yPos);
-                let discountAmount = originalBasePrice * (currentDiscountPercent / 100);
-                doc.text(`-$${discountAmount.toFixed(2)}`, 185, yPos, { align: "right" });
+                doc.text(`${currentTicketDiscountPercent}% Ticket Discount (Item & Accessories)`, 45, yPos);
+                doc.text(`-$${totalDiscountSavings.toFixed(2)}`, 185, yPos, { align: "right" });
+                doc.setTextColor(30, 41, 59);
+                yPos += 8;
+            } else if (useItemDiscount && totalDiscountSavings > 0) {
+                doc.setTextColor(139, 37, 0);
+                doc.text("DISCOUNT", 18, yPos);
+                doc.text(`${currentDiscountPercent}% Promotional Item Discount Applied`, 45, yPos);
+                doc.text(`-$${totalDiscountSavings.toFixed(2)}`, 185, yPos, { align: "right" });
                 doc.setTextColor(30, 41, 59);
                 yPos += 8;
             }
@@ -2750,33 +3084,27 @@
             }
 
             if (useSoundcare && coverageCost > 0) {
-                let planName = currentSoundcareTerm === 'ima' ? '2-Year IMA Contract' : `${currentSoundcareTerm}-Year SoundCare Coverage`;
-                doc.text(normalizeSku(coverageSkuCode), 18, yPos);
+                const condLabel = currentSoundcareCondition === 'USED' ? 'Used' : 'New';
+                let planName = `${currentSoundcareTerm}-Year SoundCare Coverage (${condLabel})`;
+                doc.text(coverageSkuCode ? normalizeSku(coverageSkuCode) : "COVERAGE", 18, yPos);
                 doc.text(planName, 45, yPos);
                 doc.text(`$${coverageCost.toFixed(2)}`, 185, yPos, { align: "right" });
                 yPos += 8;
             }
 
-            if (useLessons) {
+            if (includeLessons) {
                 doc.text("LESSONS", 18, yPos);
-                doc.text("First Month Private Lessons Promo (Tax-Exempt)", 45, yPos);
-                doc.text(`$${LESSONS_PROMO_PRICE.toFixed(2)}`, 185, yPos, { align: "right" });
+                doc.text("First Month of Private Lessons Promo (Tax-Exempt)", 45, yPos);
+                doc.text(`$${lessonsCost.toFixed(2)}`, 185, yPos, { align: "right" });
                 yPos += 8;
             }
-
-            selectedAccessories.forEach(acc => {
-                doc.text(normalizeSku(acc.sku), 18, yPos);
-                doc.text(acc.name.substring(0, 58), 45, yPos);
-                doc.text(`$${acc.price.toFixed(2)}`, 185, yPos, { align: "right" });
-                yPos += 8;
-            });
 
             yPos += 4;
             doc.setDrawColor(203, 213, 225);
             doc.line(14, yPos, 196, yPos);
             yPos += 8;
 
-            let subtotalAll = adjustedSubtotal + coverageCost + accessoriesTotal + lessonsCost;
+            let subtotalAll = adjustedMainSubtotal + discountedAccessoriesTotal + coverageCost + lessonsCost;
 
             doc.text("Subtotal:", 140, yPos);
             doc.text(`$${subtotalAll.toFixed(2)}`, 185, yPos, { align: "right" });
@@ -2793,10 +3121,11 @@
             yPos += 12;
 
             if (document.getElementById('chk-financing').checked && finalTotal > 299.99) {
-                let monthlyPmt = finalTotal / currentFinancingMonths;
+                let effectiveMonths = (useTicketDiscount || useItemDiscount) && currentFinancingMonths > 6 ? 6 : currentFinancingMonths;
+                let monthlyPmt = finalTotal / effectiveMonths;
                 doc.setFontSize(10);
                 doc.setTextColor(139, 37, 0);
-                doc.text(`Or Financing: ${currentFinancingMonths} monthly installments of $${monthlyPmt.toFixed(2)} / mo`, 14, yPos);
+                doc.text(`Or Financing: ${effectiveMonths} monthly installments of $${monthlyPmt.toFixed(2)} / mo`, 14, yPos);
                 doc.setTextColor(30, 41, 59);
                 yPos += 10;
             }
@@ -2810,8 +3139,7 @@
 
             doc.setFont("Helvetica", "bold");
             doc.setTextColor(139, 37, 0);
-            
-            doc.text(activePromoText, 14, yPos, { maxWidth: 180 });
+            doc.text(activePromoText || fallbackPromoText, 14, yPos, { maxWidth: 180 });
 
             doc.save(`Quote_${normalizeSku(activeLookupItem.sku)}_${custName.replace(/\s+/g, '_')}.pdf`);
             closeQuoteModal();
